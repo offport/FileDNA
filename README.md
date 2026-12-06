@@ -54,6 +54,136 @@ The file you inspect is not changed, and nothing is saved unless you press a sav
 | Saved emails (.eml) | Headers only |
 | Scripts, web pages, SVG | Downloader and hiding patterns, password forms that post elsewhere, code inside pictures |
 
+## Flags it can raise
+
+Every flag has one of three levels: **Serious**, **Look at** or **Worth knowing**. A flag describes what is in the file. It is not a verdict that the file is harmful, and a file with no flags is not proven safe. The level shown below is the usual one; a few flags move up or down with the context (for example, macros in a file whose ending does not announce them are Serious).
+
+### Any file
+
+| Level | Flag |
+|---|---|
+| Serious | The name contains hidden characters that make part of it display backwards |
+| Serious | Two endings, such as `.pdf.exe` or `.pdf.lnk` |
+| Serious | A long run of spaces before the ending |
+| Serious | A program or other file that runs, named with the ending of a document, picture or archive |
+| Serious | A second file (a program or an archive) glued to the end |
+| Serious | A Windows program stored inside a file that is not a program |
+| Look at | The ending and the real type disagree |
+| Look at | Extra data after the real end of the file |
+| Look at | Looks encrypted or compressed, with no recognisable format |
+| Look at | Text with the randomness of encrypted data |
+| Worth knowing | This kind of file runs when opened (programs, installers, scripts, shortcuts, Java programs) |
+| Worth knowing | Very high entropy overall |
+| Worth knowing | Contains a web address that uses a bare number instead of a name |
+| Worth knowing | The file's structure is damaged |
+
+### Photos and pictures
+
+| Level | Flag |
+|---|---|
+| Look at | Stores the place where it was taken (GPS position, with the nearest city) |
+| Look at | Names the place where it was taken, as text |
+| Look at | A picture file that contains code (SVG) |
+| Worth knowing | Stores a camera serial number or the camera owner's name |
+
+### PDF
+
+| Level | Flag |
+|---|---|
+| Serious | JavaScript that can run by itself when the PDF is opened |
+| Serious | Can ask the reader to start a program |
+| Serious | Feature names are written in disguised form |
+| Look at | Contains JavaScript |
+| Look at | Carries attached files |
+| Look at | Can open one of its attached files by itself |
+| Look at | Has a form that sends what you type to a server |
+| Look at | Bytes come before the PDF header |
+| Worth knowing | Does something automatically when opened |
+| Worth knowing | The PDF is encrypted |
+| Worth knowing | Uses old features that readers have dropped or restricted |
+
+### Word, Excel, PowerPoint, RTF
+
+| Level | Flag |
+|---|---|
+| Serious | Loads a template from outside when opened |
+| Serious | Uses DDE to run a command |
+| Serious | RTF with an embedded object set to load without a click |
+| Look at | Contains macros (VBA code) |
+| Look at | Contains an Excel 4.0 macro sheet |
+| Look at | Contains ActiveX controls |
+| Look at | Contains an Equation Editor object |
+| Look at | Links to an outside object, or loads outside content |
+| Look at | Password-protected Office document |
+| Worth knowing | Has embedded objects |
+
+### Shortcuts (`.lnk`, `.url`)
+
+| Level | Flag |
+|---|---|
+| Serious | The shortcut starts a command interpreter or a Windows helper program with a command |
+| Serious | The command hides itself or downloads something |
+| Serious | Unusually long or padded arguments |
+| Serious | The shortcut reaches out to another computer |
+| Serious | An internet shortcut that points to a file or network share, not a website |
+| Look at | Wears the icon of a document |
+| Look at | Runs minimised |
+| Look at | Loads its icon from another computer |
+
+### Archives and disc images
+
+| Level | Flag |
+|---|---|
+| Serious | A file inside pretends to be a document (two endings) |
+| Serious | Contains file names that escape the unpack folder |
+| Look at | Password-protected archive, with or without hidden file names |
+| Look at | Contains a link that points outside the archive (TAR) |
+| Look at | Unpacks to a very large size compared with the archive |
+| Look at | Bytes come before the archive |
+| Look at | A disc image (ISO, VHD) |
+| Worth knowing | Holds a file that runs when opened |
+| Worth knowing | Archive is cut off, or its contents list is damaged or unreadable |
+
+### Programs
+
+| Level | Flag |
+|---|---|
+| Look at | Section names of a known packer (Windows) |
+| Look at | Code section with very high entropy (Windows) |
+| Look at | Imports the functions used to run code inside another program (Windows) |
+| Look at | Section that is both writable and runnable (Windows) |
+| Look at | Carries the mark of the UPX packer (Linux) |
+| Worth knowing | File was renamed: its original name or internal name differs (Windows) |
+| Worth knowing | Compile time looks wrong (Windows) |
+| Worth knowing | Asks Windows for only a handful of functions |
+| Worth knowing | Program starts in its last section, or outside every section (Windows) |
+| Worth knowing | Build path names a user folder (Windows) |
+| Worth knowing | No section table, or a loaded part that is both writable and runnable (Linux) |
+
+### Scripts and web pages
+
+| Level | Flag |
+|---|---|
+| Serious | A web page that asks for a password and sends it to another address |
+| Serious | A web page that builds a file inside the page and offers it for download |
+| Serious | An HTML application (HTA) |
+| Serious or Look at | Script patterns: an encoded PowerShell command, decoding hidden data, running text as code, downloading from the internet, starting other programs, hiding itself or switching off protection, making itself start with the computer, building its commands letter by letter |
+| Look at | A local web page with a password box |
+| Worth knowing | Sends the browser on to another address |
+| Worth knowing | Long blocks of encoded data |
+| Worth knowing | One extremely long line |
+
+### Certificates and saved emails
+
+| Level | Flag |
+|---|---|
+| Serious | Contains a private key |
+| Look at | Certificate uses a short RSA key |
+| Look at | Certificate signed with an outdated method |
+| Look at | Email whose replies go to a different domain than the sender's |
+| Worth knowing | Certificate expired, or self-signed |
+| Worth knowing | Bundle that normally holds a private key (`.p12`, `.pfx`) |
+
 ## Read this before you rely on it
 
 - **No flags does not mean safe.** FileDNA shows what is inside a file. It is not an antivirus and gives no verdict.
