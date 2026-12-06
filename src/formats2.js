@@ -273,8 +273,8 @@ P.heic = P.avif = function (c) {
     }
   } catch (e) { /* damaged structure: fall through to the search below */ }
   if (!found) {          /* last resort: look for the EXIF block by its marker */
-    for (let o = find(u8, A("Exif  "), 0), g = 0; o >= 0 && g < 20 && !found; o = find(u8, A("Exif  "), o + 6), g++) {
-      if (starts(u8, A("II* "), o + 6) || starts(u8, A("MM *"), o + 6)) { try { exif(u8.subarray(o + 6, Math.min(u8.length, o + 6 + 262144)), c); found = true; } catch (e) { /* keep looking */ } }
+    for (let o = find(u8, A("Exif\0\0"), 0), g = 0; o >= 0 && g < 20 && !found; o = find(u8, A("Exif\0\0"), o + 6), g++) {
+      if (starts(u8, A("II*\0"), o + 6) || starts(u8, A("MM\0*"), o + 6)) { try { exif(u8.subarray(o + 6, Math.min(u8.length, o + 6 + 262144)), c); found = true; } catch (e) { /* keep looking */ } }
     }
   }
   if (dims) { c.section("Picture", [["Size", dims[0] + " x " + dims[1] + " pixels"]]); c.setLabel(kind + " image, " + dims[0] + " x " + dims[1]); }
@@ -579,7 +579,7 @@ P.ole = function (c) {
   const msiName = s => { let o = ""; for (const ch of s) { let x = ch.charCodeAt(0); if (x >= 0x3800 && x < 0x4800) { x -= 0x3800; o += M64[x & 63] + M64[(x >> 6) & 63]; } else if (x >= 0x4800 && x < 0x4840) o += M64[x - 0x4800]; else if (x === 0x4840) o += "!"; else o += ch; } return o; };
   const shown = e => kind === "msi" ? msiName(e.path) : e.path;
   c.table("Streams inside (" + streams.length + ")", ["Name", "Size"], f.entries.slice(0, 400).map(e => [clean(shown(e)) + (e.type === 1 ? "/" : ""), e.type === 1 ? "folder" : num(e.size)]), f.entries.length > 400 ? "Showing the first 400." : null);
-  const ds = f.find(/^DigitalSignature$/);
+  const ds = f.find(/^\x05DigitalSignature$/);
   if (ds) { try { const b = f.read(ds, 1048576), p = FD.asn.pkcs7(b, 0, b.length), sg = p.signers.find(x => !x.missing); c.section("Digital signature", [["Signed by", sg ? sg.subject.text : "a signature is present but its signer could not be identified"], ["Signer's certificate issued by", sg ? sg.issuer.text : ""], ["Certificates in the file", p.certs.map(x => x.subject.short).join("  |  ")]], "Not verified. This page reads the name out of the signature; it does not check that the signature matches the file or that the certificate is trusted."); } catch (e) { c.section("Digital signature", [["Signature", "present but could not be read"]]); } }
   const vba = has(/(^|\/)(_VBA_PROJECT_CUR|Macros|VBA)\/(VBA\/)?(dir|_VBA_PROJECT)$/i) || has(/(^|\/)VBA\/dir$/i);
   if (vba) c.flag("med", "macros", "Contains macros (VBA code)", "Macros are programs inside the document. They are the most common way an Office file infects a computer. Office blocks them in files from the internet unless you allow them.");

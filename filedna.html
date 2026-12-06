@@ -6,7 +6,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5JNLyVJB3C4H+2SsyczF5KCjnL1s6Mi+9X/cSBmM/PY=' 'sha256-N+qbNi9nKR0TRbRNC2Gc82tJQDytAxcjDW4MNuCa1hA=' 'sha256-xajxkB0ECWnkL+m2D8a5hfaxkWsjEUJUcFZ8YcMxZHM=' 'sha256-Nmd7h7E9bgJy+3Xix1mLMqAzrxk1bsUxLLLKJ/voJ3M=' 'sha256-947GzmL37L6AiBn0cdyeuQEMHt5Vir5gJxAs7iNFF1M=' 'sha256-XrtoJilQm08E32crbdWkRGdQWlARRN0L05C98mOzie4=' 'sha256-JB8AoOpzU9TqeUwrXP0pgsGhI4NI7NHsx001Vstlvrs='; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5JNLyVJB3C4H+2SsyczF5KCjnL1s6Mi+9X/cSBmM/PY=' 'sha256-N+qbNi9nKR0TRbRNC2Gc82tJQDytAxcjDW4MNuCa1hA=' 'sha256-xajxkB0ECWnkL+m2D8a5hfaxkWsjEUJUcFZ8YcMxZHM=' 'sha256-Nmd7h7E9bgJy+3Xix1mLMqAzrxk1bsUxLLLKJ/voJ3M=' 'sha256-me1UxPCS9oIM2ecfwlDQm6yqtD+oTkBa0C+7LayLg+E=' 'sha256-XrtoJilQm08E32crbdWkRGdQWlARRN0L05C98mOzie4=' 'sha256-JB8AoOpzU9TqeUwrXP0pgsGhI4NI7NHsx001Vstlvrs='; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>File DNA</title>
@@ -1940,8 +1940,8 @@ P.heic = P.avif = function (c) {
     }
   } catch (e) { /* damaged structure: fall through to the search below */ }
   if (!found) {          /* last resort: look for the EXIF block by its marker */
-    for (let o = find(u8, A("Exif  "), 0), g = 0; o >= 0 && g < 20 && !found; o = find(u8, A("Exif  "), o + 6), g++) {
-      if (starts(u8, A("II* "), o + 6) || starts(u8, A("MM *"), o + 6)) { try { exif(u8.subarray(o + 6, Math.min(u8.length, o + 6 + 262144)), c); found = true; } catch (e) { /* keep looking */ } }
+    for (let o = find(u8, A("Exif\0\0"), 0), g = 0; o >= 0 && g < 20 && !found; o = find(u8, A("Exif\0\0"), o + 6), g++) {
+      if (starts(u8, A("II*\0"), o + 6) || starts(u8, A("MM\0*"), o + 6)) { try { exif(u8.subarray(o + 6, Math.min(u8.length, o + 6 + 262144)), c); found = true; } catch (e) { /* keep looking */ } }
     }
   }
   if (dims) { c.section("Picture", [["Size", dims[0] + " x " + dims[1] + " pixels"]]); c.setLabel(kind + " image, " + dims[0] + " x " + dims[1]); }
@@ -2246,7 +2246,7 @@ P.ole = function (c) {
   const msiName = s => { let o = ""; for (const ch of s) { let x = ch.charCodeAt(0); if (x >= 0x3800 && x < 0x4800) { x -= 0x3800; o += M64[x & 63] + M64[(x >> 6) & 63]; } else if (x >= 0x4800 && x < 0x4840) o += M64[x - 0x4800]; else if (x === 0x4840) o += "!"; else o += ch; } return o; };
   const shown = e => kind === "msi" ? msiName(e.path) : e.path;
   c.table("Streams inside (" + streams.length + ")", ["Name", "Size"], f.entries.slice(0, 400).map(e => [clean(shown(e)) + (e.type === 1 ? "/" : ""), e.type === 1 ? "folder" : num(e.size)]), f.entries.length > 400 ? "Showing the first 400." : null);
-  const ds = f.find(/^DigitalSignature$/);
+  const ds = f.find(/^\x05DigitalSignature$/);
   if (ds) { try { const b = f.read(ds, 1048576), p = FD.asn.pkcs7(b, 0, b.length), sg = p.signers.find(x => !x.missing); c.section("Digital signature", [["Signed by", sg ? sg.subject.text : "a signature is present but its signer could not be identified"], ["Signer's certificate issued by", sg ? sg.issuer.text : ""], ["Certificates in the file", p.certs.map(x => x.subject.short).join("  |  ")]], "Not verified. This page reads the name out of the signature; it does not check that the signature matches the file or that the certificate is trusted."); } catch (e) { c.section("Digital signature", [["Signature", "present but could not be read"]]); } }
   const vba = has(/(^|\/)(_VBA_PROJECT_CUR|Macros|VBA)\/(VBA\/)?(dir|_VBA_PROJECT)$/i) || has(/(^|\/)VBA\/dir$/i);
   if (vba) c.flag("med", "macros", "Contains macros (VBA code)", "Macros are programs inside the document. They are the most common way an Office file infects a computer. Office blocks them in files from the internet unless you allow them.");

@@ -46,6 +46,8 @@ def main():
     for key, text in parts.items():
         if "</script" in text.lower():
             raise SystemExit(f"{key} contains a closing script tag")
+        if any(ord(ch) < 32 and ord(ch) not in (9, 10) for ch in text):
+            raise SystemExit(f"{key} contains a control character; a browser would change it and the script hash would not match")
     csp_slot = "{{CSP}}"
     for key, text in parts.items():
         html = html.replace("{{" + key + "}}", text)
