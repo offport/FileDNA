@@ -1,0 +1,148 @@
+/* Hashes against reference values (tests/vectors.json), and the analysis of every sample file.
+   Run: node --test tests/ */
+const test = require("node:test"), assert = require("node:assert"), path = require("path"), fs = require("fs");
+const { FD, analyzeFile } = require("./cli.js");
+const { make, change } = require("./gen.js"), V = require("./vectors.json");
+const S = f => path.join(__dirname, "samples", f);
+const ids = a => a.flags.map(f => f.id), sev = (a, id) => (a.flags.find(f => f.id === id) || {}).sev;
+const row = (a, title, key) => { const s = a.sections.find(x => x.title === title && x.rows); const r = s && s.rows.find(x => x[0] === key); return r ? r[1] : undefined; };
+
+test("hashes match the reference implementations", () => {
+  for (const c of V.cases) {
+    const d = make(c);
+    for (const [id, , H] of FD.hash.LIST) {
+      assert.strictEqual(FD.hash[id](d), c[id], id + " " + c.kind + " " + c.n);
+      const h = new H(); let i = 0, s = 1;                       /* fed in uneven pieces */
+      while (i < d.length) { h.update(d.subarray(i, i + s)); i += s; s = (s * 7 + 3) % 1500 + 1; }
+      assert.strictEqual(h.digest(), c[id], id + " in pieces " + c.n);
+    }
+    assert.strictEqual(FD.hash.ssdeep(d), c.ssdeep, "ssdeep " + c.kind + " " + c.n);
+    const t = FD.hash.tlsh(d);
+    if (c.tlsh) assert.strictEqual(t, "T1" + c.tlsh, "tlsh " + c.kind + " " + c.n);
+    if (c.n < 50) assert.strictEqual(t, null);
+  }
+});
+test("known answers", () => {
+  const e = new Uint8Array(0), abc = new TextEncoder().encode("abc");
+  assert.strictEqual(FD.hash.md5(e), "d41d8cd98f00b204e9800998ecf8427e");
+  assert.strictEqual(FD.hash.sha256(abc), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+  assert.strictEqual(FD.hash.sha3(e), "a7ffc6f8bf1ed76651c14756a061d662f580ff4de43b49fa82d80a4b80f8434a");
+  assert.strictEqual(FD.hash.blake3(e), "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262");
+  assert.strictEqual(FD.hash.crc32(new TextEncoder().encode("123456789")), "cbf43926");
+  assert.strictEqual(FD.hash.ssdeep(e), "3::");
+});
+test("fuzzy comparison", () => {
+  /* the reference (ppdeep) counts a changed character as 1; ssdeep itself, and this page, count it as 2 */
+  for (const p of V.pairs) assert.strictEqual(FD.hash.ssdeepCompare(p.a, p.b, 1), p.score, p.a);
+  const d = make({ kind: "text", n: 70000, seed: 12 }), e = change(d, 13, 5000), o = make({ kind: "text", n: 70000, seed: 99 }), r = make({ kind: "rnd", n: 70000, seed: 5 });
+  const h = x => FD.hash.ssdeep(x), t = x => FD.hash.tlsh(x);
+  assert.strictEqual(FD.hash.ssdeepCompare(h(d), h(d)), 100);
+  assert.ok(FD.hash.ssdeepCompare(h(d), h(e)) >= 60);
+  assert.strictEqual(FD.hash.ssdeepCompare(h(d), h(r)), 0);
+  assert.strictEqual(FD.hash.tlshDiff(t(d), t(d)), 0);
+  assert.ok(FD.hash.tlshDiff(t(d), t(e)) < 30);
+  assert.ok(FD.hash.tlshDiff(t(d), t(r)) > 150);
+  assert.strictEqual(FD.hash.tlshDiff(t(d), null), null);
+});
+
+const EXPECT = [
+  ["notes.txt", "text", [], ["ext-mismatch", "entropy"]],
+  ["scan.pdf", "text", ["ext-mismatch"]],
+  ["backup.jpg", "data", ["ext-mismatch", "entropy"]],
+  ["photo-clean.jpg", "jpeg", [], ["gps", "extra-data", "ext-mismatch"]],
+  ["photo-gps.jpg", "jpeg", ["gps", "exif-serial"], ["extra-data"]],
+  ["photo-with-zip.jpg", "jpeg", ["extra-data"]],
+  ["drawing.png", "png", [], ["extra-data"]],
+  ["drawing-extra.png", "png", ["extra-data"]],
+  ["report.pdf", "pdf", [], ["pdf-js", "pdf-js-auto", "extra-data"]],
+  ["invoice-js.pdf", "pdf", ["pdf-js-auto", "pdf-embedded"]],
+  ["hidden-js.pdf", "pdf", ["pdf-js-auto", "pdf-launch", "pdf-obfuscated"]],
+  ["report-extra.pdf", "pdf", ["extra-data"]],
+  ["offer.docx", "docx", [], ["macros", "remote-template"]],
+  ["offer-macro.docm", "docx", ["macros"]],
+  ["offer-template.docx", "docx", ["remote-template"]],
+  ["old-macro.doc", "doc", ["macros"]],
+  ["letter.rtf", "rtf", ["rtf-object"]],
+  ["plain.zip", "zip", [], ["archive-runs", "path-escape", "archive-password"]],
+  ["mixed.zip", "zip", ["path-escape", "archive-double-ext", "archive-runs"]],
+  ["locked.zip", "zip", ["archive-password", "archive-runs"]],
+  ["plain.7z", "7z", [], ["archive-password"]],
+  ["locked-names.7z", "7z", ["archive-password"]],
+  ["files.tar", "tar", ["archive-runs"]],
+  ["notes.txt.gz", "gzip", []],
+  ["hello.exe", "pe", ["runs-code"], ["ext-mismatch", "name-double", "pe-packed", "extra-data"]],
+  ["hello-with-payload.exe", "pe", ["extra-data"]],
+  ["holiday-photo.jpg.exe", "pe", ["name-double"]],
+  ["picture.jpg", "pe", ["ext-mismatch"]],
+  ["tool.elf", "elf", ["runs-code"]],
+  ["tool.macho", "macho", ["runs-code"], ["ext-mismatch"]],
+  ["Invoice 2026.pdf.lnk", "lnk", ["lnk-interpreter", "lnk-remote", "lnk-long", "lnk-ps", "lnk-min", "lnk-icon", "name-double"]],
+  ["demo-cert.pem", "pem", ["cert-expired", "cert-self"]],
+  ["demo-cert.der", "der", ["cert-expired", "cert-self"]],
+  ["update.ps1", "text", ["script-patterns", "runs-code"]],
+  ["login.html", "html", ["html-phish"]],
+  ["badge.svg", "svg", ["svg-script"]],
+  ["message.eml", "eml", ["eml-replyto"]],
+];
+for (const [file, type, must, mustNot] of EXPECT) test("sample " + file, async t => {
+  if (!fs.existsSync(S(file))) return t.skip("sample not generated on this machine");
+  const a = await analyzeFile(S(file));
+  assert.strictEqual(a.type.id, type);
+  for (const id of must) assert.ok(ids(a).includes(id), "expected flag " + id + ", got " + ids(a).join(","));
+  for (const id of mustNot || []) assert.ok(!ids(a).includes(id), "unexpected flag " + id);
+  assert.ok(!ids(a).includes("malformed"), "reader failed: " + a.notes.join(" | "));
+  assert.strictEqual(a.hashes.sha256, require("crypto").createHash("sha256").update(fs.readFileSync(S(file))).digest("hex"));
+  JSON.parse(FD.report.json(a)); assert.ok(FD.report.markdown(a).includes("## Hashes"));
+});
+
+test("details read from the samples", async t => {
+  let a = await analyzeFile(S("photo-gps.jpg"));
+  assert.strictEqual(row(a, "Hidden details in the picture (EXIF)", "Camera model"), "DC-100");
+  assert.strictEqual(row(a, "Hidden details in the picture (EXIF)", "GPS position"), "48.858200, 2.294500");
+  assert.ok(a.sections.find(s => s.thumb), "thumbnail found");
+  assert.strictEqual(sev(a, "gps"), "med");
+  a = await analyzeFile(S("photo-with-zip.jpg")); assert.strictEqual(sev(a, "extra-data"), "high"); assert.strictEqual(a.extra.looksLike, "ZIP archive");
+  a = await analyzeFile(S("report.pdf"));
+  assert.strictEqual(row(a, "Document", "Author"), "Jane Example"); assert.strictEqual(row(a, "Document", "Created"), "2026-01-15 10:30:00 UTC+01:00"); assert.strictEqual(row(a, "Document", "Pages"), "1");
+  a = await analyzeFile(S("offer.docx"));
+  assert.strictEqual(row(a, "Document details", "Author"), "Jane Example"); assert.strictEqual(row(a, "Document details", "Last saved by"), "John Sample"); assert.strictEqual(row(a, "Document details", "Company"), "Example Ltd");
+  assert.ok(a.indicators.urls.includes("https://www.example.org/offer"));
+  a = await analyzeFile(S("offer-macro.docm")); assert.strictEqual(sev(a, "macros"), "med");
+  a = await analyzeFile(S("offer-macro.docm"), "offer.docx"); assert.strictEqual(sev(a, "macros"), "high");
+  a = await analyzeFile(S("old-macro.doc"));
+  assert.strictEqual(row(a, "Document details", "Author"), "Jane Example"); assert.strictEqual(row(a, "Document details", "Last saved by"), "John Sample"); assert.strictEqual(row(a, "Document details", "Created"), "2026-01-10 00:00:00 UTC");
+  a = await analyzeFile(S("mixed.zip")); assert.strictEqual(row(a, "Archive", "Files inside"), "5"); assert.strictEqual(row(a, "Archive", "Archive comment"), "demo archive");
+  a = await analyzeFile(S("Invoice 2026.pdf.lnk"));
+  assert.strictEqual(row(a, "Shortcut", "Opens"), "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"); assert.strictEqual(row(a, "Shortcut", "Made on the computer named"), "desktop-demo"); assert.strictEqual(row(a, "Shortcut", "Network card of that computer"), "02:00:5e:10:00:01");
+  a = await analyzeFile(S("demo-cert.pem"));
+  assert.match(row(a, "Certificate", "Issued to"), /CN=demo\.example\.org/); assert.strictEqual(row(a, "Certificate", "Key"), "RSA 2048 bits"); assert.strictEqual(row(a, "Certificate", "Other names"), "demo.example.org, www.example.org"); assert.strictEqual(row(a, "Certificate", "Serial number"), "1234567890abcdef");
+  const der = fs.readFileSync(S("demo-cert.der")); assert.strictEqual(row(a, "Certificate", "SHA-256 fingerprint"), require("crypto").createHash("sha256").update(der).digest("hex"));
+  a = await analyzeFile(S("message.eml")); assert.strictEqual(row(a, "Email headers", "From"), "Support Team <support@example.org>"); assert.strictEqual(row(a, "Email headers", "Subject"), "Your account \u2713");
+  a = await analyzeFile(S("tool.elf")); assert.strictEqual(row(a, "Program header", "Program loader"), "/lib64/ld-linux-x86-64.so.2");
+  a = await analyzeFile(S("tool.macho")); assert.strictEqual(row(a, "Program header", "Libraries it needs"), "/usr/lib/libSystem.B.dylib"); assert.strictEqual(row(a, "Program header", "UUID"), "000102030405060708090A0B0C0D0E0F");
+  if (fs.existsSync(S("hello.exe"))) {
+    a = await analyzeFile(S("hello.exe"));
+    assert.strictEqual(row(a, "Version information", "CompanyName"), "Example Ltd"); assert.strictEqual(row(a, "Version information", "FileVersion"), "1.2.3.4"); assert.strictEqual(row(a, "Program header", ".NET program"), "yes");
+    assert.strictEqual(a.hashes.imphash, "f34d5f2d4577ed6d9ceec516c1f5a744");   /* the import hash of every plain .NET program */
+    assert.ok(a.indicators.urls.includes("http://198.51.100.7/update.bin")); assert.ok(a.indicators.ips.includes("198.51.100.7")); assert.ok(a.indicators.emails.includes("admin@example.org"));
+    assert.ok(a.indicators.paths.some(p => p.startsWith("C:\\Users\\demo")), a.indicators.paths.join()); assert.ok(a.indicators.registry.some(p => p.startsWith("HKEY_CURRENT_USER\\Software\\Demo")));
+  }
+});
+test("a private key is flagged, and a cut-off file does not break the page", async () => {
+  const pem = "-----BEGIN PRIVATE KEY-----\nTUlJQ2RnSUJBREFOQmdrcWhraUc5dzBCQVFFRkFBU0NBbUF3Z2dKY0FnRUFBb0dCQUxkZW1v\n-----END PRIVATE KEY-----\n";
+  const u = new TextEncoder().encode(pem), src = b => ({ name: "server.key", size: b.length, read: async (o, n) => b.subarray(o, o + n) });
+  let a = await FD.analyze(src(u)); assert.strictEqual(a.flags[0].id, "private-key"); assert.strictEqual(a.flags[0].sev, "high");
+  for (const f of ["hello.exe", "offer.docx", "old-macro.doc", "photo-gps.jpg", "Invoice 2026.pdf.lnk", "tool.elf", "tool.macho", "report.pdf", "mixed.zip", "demo-cert.der", "files.tar"]) {
+    if (!fs.existsSync(S(f))) continue;
+    const b = new Uint8Array(fs.readFileSync(S(f)));
+    for (const cut of [8, 40, 100, Math.floor(b.length / 3), Math.floor(b.length / 2), b.length - 7]) { a = await FD.analyze({ name: f, size: cut, read: async (o, n) => b.subarray(o, o + n) }); assert.ok(a.type && a.hashes.sha256, f + " cut at " + cut); }
+    const junk = b.slice(); for (let i = 16; i < junk.length; i += 13) junk[i] = 255 - junk[i];
+    a = await FD.analyze({ name: f, size: junk.length, read: async (o, n) => junk.subarray(o, o + n) }); assert.ok(a.summary.headline);
+  }
+});
+test("two files side by side", async () => {
+  const a = await analyzeFile(S("photo-clean.jpg")), b = await analyzeFile(S("photo-with-zip.jpg")), c = await analyzeFile(S("photo-clean.jpg"));
+  assert.strictEqual(FD.compare(a, c).identical, true);
+  const r = FD.compare(a, b); assert.strictEqual(r.identical, false); assert.strictEqual(r.bytes.differing, 0); assert.strictEqual(r.bytes.sizeDiff, b.file.size - a.file.size); assert.ok(r.ssdeep >= 70 || r.tlsh <= 30, r.ssdeep + " " + r.tlsh);
+  assert.ok(r.rows.find(x => x.label === "SHA-256" && !x.same)); assert.ok(r.rows.find(x => x.label === "Real type" && x.same));
+});

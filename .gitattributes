@@ -1,0 +1,5 @@
+# The built page must be byte-identical on every system, or its fingerprint will not match.
+filedna.html -text
+filedna.html.sha256 -text
+tests/samples/* -text
+tests/vectors.json -text

@@ -1,0 +1,41 @@
+%PDF-1.7
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /OpenAction 5 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] >>
+endobj
+4 0 obj
+<< /Title (Quarterly report) /Author (Jane Example) /Creator (DemoWriter 5) /Producer (DemoPDF 2.0) /CreationDate (D:20260115103000+01'00') /ModDate (D:20260116090000Z) >>
+endobj
+5 0 obj
+<< /Type /Action /S /JavaScript /JS (app.alert\('demo only'\);) >>
+endobj
+6 0 obj
+<< /Type /Filespec /F (payload.txt) /EF << /F 7 0 R >> >>
+endobj
+7 0 obj
+<< /Type /EmbeddedFile /Length 4 >>
+stream
+demo
+endstream
+endobj
+xref
+0 8
+0000000000 65535 f 
+0000000015 00000 n 
+0000000082 00000 n 
+0000000139 00000 n 
+0000000210 00000 n 
+0000000397 00000 n 
+0000000479 00000 n 
+0000000552 00000 n 
+trailer
+<< /Size 8 /Root 1 0 R /Info 4 0 R >>
+startxref
+625
+%%EOF

@@ -1,0 +1,13 @@
+Return-Path: <bounce@mail.example.net>
+Received: from mail.example.net (mail.example.net [203.0.113.5])
+	by mx.example.org; Thu, 15 Jan 2026 10:30:00 +0000
+From: =?UTF-8?B?U3VwcG9ydCBUZWFt?= <support@example.org>
+Reply-To: help@example.net
+To: you@example.org
+Subject: =?UTF-8?Q?Your_account_=E2=9C=93?=
+Date: Thu, 15 Jan 2026 10:29:00 +0000
+Message-ID: <abc123@mail.example.net>
+MIME-Version: 1.0
+Content-Type: text/plain
+
+Hello.
