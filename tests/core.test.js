@@ -1,6 +1,6 @@
 /* Hashes against reference values (tests/vectors.json), and the analysis of every sample file.
    Run: node --test tests/ */
-const test = require("node:test"), assert = require("node:assert"), path = require("path"), fs = require("fs");
+const test = require("node:test"), assert = require("node:assert"), path = require("path"), fs = require("fs"), os = require("os");
 const { FD, analyzeFile } = require("./cli.js");
 const { make, change } = require("./gen.js"), V = require("./vectors.json");
 const S = f => path.join(__dirname, "samples", f);
@@ -154,4 +154,25 @@ test("two files side by side", async () => {
   assert.strictEqual(FD.compare(a, c).identical, true);
   const r = FD.compare(a, b); assert.strictEqual(r.identical, false); assert.strictEqual(r.bytes.differing, 0); assert.strictEqual(r.bytes.sizeDiff, b.file.size - a.file.size); assert.ok(r.ssdeep >= 70 || r.tlsh <= 30, r.ssdeep + " " + r.tlsh);
   assert.ok(r.rows.find(x => x.label === "SHA-256" && !x.same)); assert.ok(r.rows.find(x => x.label === "Real type" && x.same));
+});
+
+test("HEIC picture: camera details and place are read from the Exif item", async () => {
+  const jpg = fs.readFileSync(S("photo-gps.jpg")), at = jpg.indexOf(Buffer.from("Exif\0\0")), tiff = jpg.subarray(at + 6, at + 4 + jpg.readUInt16BE(at - 2) - 2);
+  const box = (t, ...parts) => { const b = Buffer.concat(parts); const h = Buffer.alloc(8); h.writeUInt32BE(b.length + 8, 0); h.write(t, 4, "latin1"); return Buffer.concat([h, b]); };
+  const u16 = n => { const b = Buffer.alloc(2); b.writeUInt16BE(n); return b; }, u32 = n => { const b = Buffer.alloc(4); b.writeUInt32BE(n); return b; };
+  const ftyp = box("ftyp", Buffer.from("heic\0\0\0\0mif1heic"));
+  const infe = box("infe", Buffer.from([2, 0, 0, 0]), u16(7), u16(0), Buffer.from("Exif\0"));
+  const ispe = box("iprp", box("ipco", box("ispe", u32(0), u32(4032), u32(3024))));
+  const item = Buffer.concat([u32(6), Buffer.from("Exif\0\0"), tiff]);
+  const meta = off => box("meta", u32(0), box("iinf", u32(0), u16(1), infe), ispe, box("iloc", Buffer.from([0, 0, 0, 0, 0x44, 0x00]), u16(1), u16(7), u16(0), u16(1), u32(off), u32(item.length)));
+  const off = ftyp.length + meta(0).length + 8, file = Buffer.concat([ftyp, meta(off), box("mdat", item)]);
+  const tmp = path.join(os.tmpdir(), "fdna-test.heic"); fs.writeFileSync(tmp, file);
+  try {
+    const a = await analyzeFile(tmp);
+    assert.strictEqual(a.type.label, "HEIC image, 4032 x 3024");
+    assert.match(row(a, "Hidden details in the picture (EXIF)", "Nearest city (approximate)"), /^Paris, France/);
+    assert.ok(a.flags.some(f => f.id === "gps"));
+    const b = await analyzeFile(S("photo-clean.jpg"));
+    assert.ok(!b.flags.some(f => f.id === "gps")); assert.strictEqual(row(b, "Picture", "Camera details and place"), "none stored in this file");
+  } finally { fs.unlinkSync(tmp); }
 });

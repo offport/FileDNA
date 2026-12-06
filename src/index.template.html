@@ -176,7 +176,7 @@
           <li><b>Real type.</b> About seventy formats are recognised by their signature. ZIP-based and compound files are opened one level to tell a Word document from a plain archive or an installer.</li>
           <li><b>Entropy.</b> Shannon entropy from 0 to 8 for the whole file and for up to 256 blocks. Values near 8 mean compressed or encrypted content.</li>
           <li><b>Strings.</b> Runs of six or more printable characters, plain and 16-bit, with their offsets. Web addresses, IP addresses, domain names, email addresses, file paths and registry keys are picked out of them.</li>
-          <li><b>Formats read in depth.</b> Windows programs (PE: sections, imports, exports, version, PDB path, signer, packer hints), ELF, Mach-O, JPEG, PNG, GIF, TIFF and WebP with EXIF, PDF, Office documents old and new, RTF, ZIP, RAR, 7-Zip, TAR, GZIP, Windows shortcuts, X.509 certificates, saved emails (headers), scripts and web pages.</li>
+          <li><b>Formats read in depth.</b> Windows programs (PE: sections, imports, exports, version, PDB path, signer, packer hints), ELF, Mach-O, JPEG, PNG, GIF, TIFF, WebP, HEIC and AVIF with EXIF, PDF, Office documents old and new, RTF, ZIP, RAR, 7-Zip, TAR, GZIP, Windows shortcuts, X.509 certificates, saved emails (headers), scripts and web pages.</li>
           <li><b>Places.</b> A GPS position in a photo is matched to the nearest of about 34,000 cities in a list built into the page (GeoNames, CC BY 4.0), with the distance. Place names that a camera app wrote into the picture as text are shown as well.</li>
           <li><b>Extra data.</b> For formats with a defined end, anything after it is measured and identified.</li>
           <li><b>Safety of the reader.</b> Every offset and length from the file is bounds-checked. Text from the file is put on the page as text, never as markup.</li>
@@ -188,7 +188,7 @@
           <li>The nearest city is an approximation: only cities with more than 15,000 people are in the list, and near a border the nearest city can be in the neighbouring country.</li>
           <li>Signer names are read, not verified: no certificate chain, no revocation, no check that the signature matches the file.</li>
           <li>Packer and risk flags are hints. Packed files are not unpacked, encrypted content is not decrypted, and macro code is detected but not shown.</li>
-          <li>7-Zip archives usually compress their own contents list, so their file names cannot be shown. HEIC and AVIF details, MP4 and audio tags, and Outlook .msg contents are not read.</li>
+          <li>7-Zip archives usually compress their own contents list, so their file names cannot be shown. MP4 and audio tags, and Outlook .msg contents are not read.</li>
           <li>ssdeep similarity scores follow ssdeep's rules but were checked against a reference only for the hash values, not for every score.</li>
           <li>This is version 0.1 with automated tests but no independent security review.</li>
         </ul></div>

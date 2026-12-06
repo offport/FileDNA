@@ -125,6 +125,7 @@ function exif(tiff, c, title) {
   return res;
 }
 function exifReport(c, res, title) {
+  if (!res.gps && res.rows.length) res.rows.push(["GPS position", "none stored in this file"]);
   if (res.rows.length || res.thumb) c.section(title || "Hidden details in the picture (EXIF)", res.rows, null, res.thumb ? { thumb: res.thumb, thumbNote: "Small preview stored inside the file. It is made when the photo is taken and is sometimes not updated when the picture is cropped or edited, so it can show what was cut away." } : null);
   if (res.gps) c.flag("med", "gps", "Stores the place where it was taken: " + res.gps[0].toFixed(5) + ", " + res.gps[1].toFixed(5) + (res.near && !/^no city/.test(res.near) ? ", near " + res.near.replace(/ \(.*$/, "") : ""), "The GPS position is written inside the picture. Anyone who receives the file can read it. The city is the nearest one in a built-in list, so it is approximate.");
   const serial = res.rows.find(r => /serial number|Camera owner/.test(r[0]));
@@ -174,6 +175,7 @@ P.jpeg = function (c) {
   comments.forEach(t => rows.push(["Comment", t]));
   if (xmp) { const xp = xmpPlace(xmp); for (const k of Object.keys(xp)) if (xp[k] && !place[k]) place[k] = xp[k]; }
   if (placeJoin(place)) rows.push(["Place written in the file", placeJoin(place)]);
+  if (!ex && !placeJoin(place)) rows.push(["Camera details and place", "none stored in this file"]);
   if (place.by) rows.push(["Photographer written in the file", place.by]);
   c.section("Picture", rows);
   if (placeJoin(place)) c.flag("med", "place-text", "Names the place where it was taken: " + placeJoin(place), "A camera app or photo program wrote the place name into the picture as text. Anyone who receives the file can read it.");
@@ -240,7 +242,44 @@ P.webp = function (c) {
   if (rows.length) c.section("Picture", rows);
   if (total <= u8.length) c.setEnd(total, "after the size written in the header");
 };
-P.heic = P.avif = function (c) { c.note("This picture format keeps its details (camera, place, dates) in a structure this page does not read. Its hashes, entropy and strings are still shown."); };
+/* HEIC and AVIF: the picture is a set of numbered items; one of them, of type "Exif", holds the camera details */
+P.heic = P.avif = function (c) {
+  const u8 = c.u8, rd = new Rd(u8, false), kind = c.type.id === "avif" ? "AVIF" : "HEIC";
+  const boxes = (s, e, fn) => { for (let o = s, g = 0; o + 8 <= e && g < 5000; g++) { let len = rd.u32(o), hd = 8; const t = rd.str(o + 4, 4); if (len === 1) { len = rd.u64(o + 8); hd = 16; } else if (len === 0) len = e - o; if (len < hd || o + len > e) break; fn(t, o + hd, o + len); o += len; } };
+  let exifId = -1, where = null, dims = null, found = false;
+  try {
+    boxes(0, u8.length, (t, s, e) => {
+      if (t !== "meta") return;
+      boxes(s + 4, e, (t2, s2, e2) => {
+        if (t2 === "iinf") { const v = u8[s2]; boxes(s2 + (v === 0 ? 6 : 8), e2, (t3, s3) => { const v3 = u8[s3]; if (t3 !== "infe" || v3 < 2) return; const id = v3 === 2 ? rd.u16(s3 + 4) : rd.u32(s3 + 4); if (rd.str(s3 + (v3 === 2 ? 8 : 10), 4) === "Exif") exifId = id; }); }
+        else if (t2 === "iprp") boxes(s2, e2, (t3, s3, e3) => { if (t3 === "ipco") boxes(s3, e3, (t4, s4) => { if (t4 === "ispe") { const w = rd.u32(s4 + 4), h = rd.u32(s4 + 8); if (!dims || w * h > dims[0] * dims[1]) dims = [w, h]; } }); });
+        else if (t2 === "iloc") where = [s2, e2];
+      });
+    });
+    if (exifId >= 0 && where) {
+      let p = where[0]; const v = u8[p], os = u8[p + 4] >> 4, ls = u8[p + 4] & 15, bs = u8[p + 5] >> 4, is = v ? u8[p + 5] & 15 : 0; p += 6;
+      const num = (n) => { const x = n === 8 ? rd.u64(p) : n === 4 ? rd.u32(p) : n === 2 ? rd.u16(p) : 0; p += n; return x; };
+      const count = num(v < 2 ? 2 : 4);
+      for (let i = 0; i < count && p < where[1] && !found; i++) {
+        const id = num(v < 2 ? 2 : 4), method = v ? num(2) & 15 : 0; p += 2; const base = num(bs), ext = num(2);
+        for (let k = 0; k < ext; k++) {
+          p += is; const off = num(os), len = num(ls);
+          if (id === exifId && k === 0 && method === 0 && len > 12 && base + off + len <= u8.length) {
+            const at = base + off, skip = 4 + rd.u32(at);
+            if (skip < len) { exif(u8.subarray(at + skip, at + len), c); found = true; }
+          }
+        }
+      }
+    }
+  } catch (e) { /* damaged structure: fall through to the search below */ }
+  if (!found) {          /* last resort: look for the EXIF block by its marker */
+    for (let o = find(u8, A("Exif  "), 0), g = 0; o >= 0 && g < 20 && !found; o = find(u8, A("Exif  "), o + 6), g++) {
+      if (starts(u8, A("II* "), o + 6) || starts(u8, A("MM *"), o + 6)) { try { exif(u8.subarray(o + 6, Math.min(u8.length, o + 6 + 262144)), c); found = true; } catch (e) { /* keep looking */ } }
+    }
+  }
+  if (dims) { c.section("Picture", [["Size", dims[0] + " x " + dims[1] + " pixels"]]); c.setLabel(kind + " image, " + dims[0] + " x " + dims[1]); }
+  if (!found) c.note("No camera details (EXIF) were found in this " + kind + " picture, so it stores no GPS position that this page can read.");
+};
 
 /* ---------- PDF ---------- */
 function pdfString(t, o) {     /* reads a (literal) or <hex> string that starts at o */
