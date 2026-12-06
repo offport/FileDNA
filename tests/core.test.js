@@ -52,6 +52,7 @@ const EXPECT = [
   ["photo-clean.jpg", "jpeg", [], ["gps", "extra-data", "ext-mismatch"]],
   ["photo-gps.jpg", "jpeg", ["gps", "exif-serial"], ["extra-data"]],
   ["photo-with-zip.jpg", "jpeg", ["extra-data"]],
+  ["photo-place.jpg", "jpeg", ["place-text"], ["gps", "extra-data"]],
   ["drawing.png", "png", [], ["extra-data"]],
   ["drawing-extra.png", "png", ["extra-data"]],
   ["report.pdf", "pdf", [], ["pdf-js", "pdf-js-auto", "extra-data"]],
@@ -100,6 +101,14 @@ test("details read from the samples", async t => {
   assert.strictEqual(row(a, "Hidden details in the picture (EXIF)", "Camera model"), "DC-100");
   assert.strictEqual(row(a, "Hidden details in the picture (EXIF)", "GPS position"), "48.858200, 2.294500");
   assert.ok(a.sections.find(s => s.thumb), "thumbnail found");
+  assert.match(row(a, "Hidden details in the picture (EXIF)", "Nearest city (approximate)"), /^Paris, France \(its centre is about \d km away\)$/);
+  assert.match(a.flags.find(f => f.id === "gps").title, /near Paris, France$/);
+  for (const [la, lo, city, country] of [[35.6586, 139.7454, /^Tokyo$/, "Japan"], [40.7484, -73.9857, /^New York City$/, "United States"], [46.2, 6.1, /^Gen/, "Switzerland"], [47.56, 7.59, /^Basel$/, "Switzerland"], [40.7357, -74.1724, /^Newark$/, "United States"], [-33.8568, 151.2153, /Sydney/, "Australia"], [51.5007, -0.1246, /^London$/, "United Kingdom"], [-22.9519, -43.2105, /Rio de Janeiro/, "Brazil"], [30.0444, 31.2357, /Cairo/, "Egypt"], [-17.5, 179.9, /./, "Fiji"]]) {
+    const p = FD.nearestCity(la, lo); assert.match(p.city, city, p.city); assert.strictEqual(p.country, country); assert.ok(p.km < (country === "Fiji" ? 200 : 12), p.city + " " + p.km);
+  }
+  assert.ok(FD.nearestCity(-48.87, -123.39).km > 2000);          /* the middle of the South Pacific */
+  let pl = await analyzeFile(S("photo-place.jpg"));
+  assert.strictEqual(row(pl, "Picture", "Place written in the file"), "Lyon, Auvergne-Rhone-Alpes, France"); assert.strictEqual(row(pl, "Picture", "Photographer written in the file"), "Jane Example");
   assert.strictEqual(sev(a, "gps"), "med");
   a = await analyzeFile(S("photo-with-zip.jpg")); assert.strictEqual(sev(a, "extra-data"), "high"); assert.strictEqual(a.extra.looksLike, "ZIP archive");
   a = await analyzeFile(S("report.pdf"));

@@ -41,6 +41,8 @@ const sha = (f, alg) => crypto.createHash(alg || "sha256").update(fs.readFileSyn
   assert.equal(await hashOf("sha512"), sha("photo-gps.jpg", "sha512"));
   assert.equal(await hashOf("sha3"), sha("photo-gps.jpg", "sha3-256"));
   assert.ok((await flagIds()).includes("gps"));
+  assert.match(await page.locator("#sections").innerText(), /Nearest city \(approximate\)\s+Paris, France/);
+  assert.match(await page.locator("#flags").innerText(), /near Paris, France/);
   assert.match(await page.locator("#identity").innerText(), /JPEG image, 320 x 200/);
   await page.waitForFunction(() => { const i = document.querySelector("img.thumb"); return i && i.complete && i.naturalWidth === 80; });
   /* the page's own hashes agree with the browser's built-in ones */

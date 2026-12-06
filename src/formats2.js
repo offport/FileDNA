@@ -6,6 +6,57 @@ const { Rd, latin1, utf8, clean, hex, hexBytes, fmtSize, fmtDate, filetime, entr
 const P = FD.parsers;
 const num = n => n.toLocaleString("en-US");
 
+/* ---------- nearest city to a GPS position (offline, from the built-in GeoNames list) ---------- */
+let placeIndex = null;
+FD.nearestCity = function (lat, lon) {
+  const D = FD.placeData; if (!D) return null;
+  if (!placeIndex) {
+    const bin = atob(D.points), n = Math.floor(bin.length / 6), la = new Float32Array(n), lo = new Float32Array(n), cc = new Uint8Array(n), rad = new Float32Array(n);
+    const s16 = (i) => { const v = bin.charCodeAt(i) | bin.charCodeAt(i + 1) << 8; return v > 32767 ? v - 65536 : v; };
+    /* rad: a rough radius for the city from its population, so a point inside a big city is not given to a suburb or district */
+    for (let i = 0; i < n; i++) { la[i] = s16(i * 6) / 32767 * 90; lo[i] = s16(i * 6 + 2) / 32767 * 180; cc[i] = bin.charCodeAt(i * 6 + 4); rad[i] = Math.min(15, 0.012 * Math.sqrt(Math.pow(2, bin.charCodeAt(i * 6 + 5) / 10))); }
+    placeIndex = { n, la, lo, cc, rad, names: D.names.split("|") };
+  }
+  const P = placeIndex, R = Math.PI / 180, cl = Math.cos(lat * R); let best = -1, bd = Infinity;
+  for (let i = 0; i < P.n; i++) {          /* flat approximation to pick the candidate, exact distance afterwards */
+    const dy = P.la[i] - lat; if (dy > 6 || dy < -6) continue;
+    let dx = P.lo[i] - lon; if (dx > 180) dx -= 360; else if (dx < -180) dx += 360;
+    dx *= cl; const d = Math.sqrt(dx * dx + dy * dy) * 111.2 - P.rad[i]; if (d < bd) { bd = d; best = i; }
+  }
+  if (best < 0) return null;
+  const a = Math.sin((P.la[best] - lat) * R / 2) ** 2 + cl * Math.cos(P.la[best] * R) * Math.sin((P.lo[best] - lon) * R / 2) ** 2;
+  return { city: P.names[best], country: D.countries[P.cc[best]], km: 6371 * 2 * Math.asin(Math.min(1, Math.sqrt(a))) };
+};
+function placeText(lat, lon) {
+  const p = FD.nearestCity(lat, lon); if (!p) return "";
+  const km = p.km < 10 ? Math.round(p.km) : Math.round(p.km / 5) * 5;
+  if (p.km > 100) return "no city within 100 km; the closest in the list is " + p.city + ", " + p.country + " (about " + km + " km away)";
+  return p.city + ", " + p.country + (p.km < 1 ? " (its centre is under 1 km away)" : " (its centre is about " + km + " km away)");
+}
+/* place names a camera app or photo program wrote into the picture (IPTC block inside a JPEG) */
+function iptcPlace(u8, s, e) {
+  const out = {};
+  if (!starts(u8, A("Photoshop 3.0\0"), s)) return out;
+  let o = s + 14; const rd = new Rd(u8, false);
+  for (let g = 0; o + 12 <= e && g < 200; g++) {
+    if (!starts(u8, A("8BIM"), o)) break;
+    const id = rd.u16(o + 4), nl = u8[o + 6]; let p = o + 7 + nl; if ((nl + 1) & 1) p++;
+    const size = rd.u32(p); p += 4;
+    if (id === 0x0404) for (let q = p; q + 5 <= Math.min(e, p + size) && u8[q] === 0x1c;) {
+      const rec = u8[q + 1], ds = u8[q + 2], len = rd.u16(q + 3), v = clean(utf8(u8.subarray(q + 5, Math.min(e, q + 5 + len)))).trim();
+      if (rec === 2 && v) { if (ds === 90) out.city = v; else if (ds === 92) out.sub = v; else if (ds === 95) out.state = v; else if (ds === 101) out.country = v; else if (ds === 80 && !out.by) out.by = v; }
+      q += 5 + len;
+    }
+    o = p + size + (size & 1);
+  }
+  return out;
+}
+function xmpPlace(text) {
+  const g = k => { const m = new RegExp(k + '(?:="([^"]*)"|>([^<]*)<)').exec(text); return m ? clean((m[1] || m[2] || "").trim()).slice(0, 120) : ""; };
+  return { city: g("photoshop:City"), state: g("photoshop:State"), country: g("photoshop:Country") || g("Iptc4xmpCore:CountryName"), sub: g("Iptc4xmpCore:Location") };
+}
+const placeJoin = p => [p.sub, p.city, p.state, p.country].filter(Boolean).join(", ");
+
 /* ---------- EXIF (a small TIFF reader) ---------- */
 const EXIF0 = { 0x010e: "Description", 0x010f: "Camera maker", 0x0110: "Camera model", 0x0131: "Software", 0x0132: "File changed", 0x013b: "Artist", 0x8298: "Copyright", 0x013c: "Host computer", 0x9c9b: "Title (Windows)", 0x9c9c: "Comment (Windows)", 0x9c9d: "Author (Windows)", 0x9c9e: "Keywords (Windows)", 0x9c9f: "Subject (Windows)", 0xc614: "Camera model (unique)" };
 const EXIFX = { 0x9003: "Taken", 0x9004: "Digitised", 0x9010: "Time zone", 0x9011: "Time zone when taken", 0xa430: "Camera owner", 0xa431: "Camera serial number", 0xa433: "Lens maker", 0xa434: "Lens model", 0xa435: "Lens serial number", 0xa420: "Image unique ID", 0x9286: "User comment", 0x829a: "Exposure time", 0x829d: "F-number", 0x8827: "ISO", 0x920a: "Focal length (mm)", 0xa002: "Width", 0xa003: "Height" };
@@ -60,6 +111,7 @@ function exif(tiff, c, title) {
       if ((lat || lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
         res.gps = [lat, lon];
         rows.push(["GPS position", lat.toFixed(6) + ", " + lon.toFixed(6)]);
+        res.near = placeText(lat, lon); if (res.near) rows.push(["Nearest city (approximate)", res.near]);
         const alt = g.get(6); if (Array.isArray(alt)) rows.push(["GPS altitude", (g.get(5) && g.get(5)[0] === 1 ? "-" : "") + Math.round(alt[0]) + " m"]);
         const ds = g.get(0x1d), ts = g.get(7); if (ds) rows.push(["GPS time", ds + (Array.isArray(ts) ? " " + ts.map(x => String(Math.floor(x)).padStart(2, "0")).join(":") + " UTC" : "")]);
       }
@@ -74,7 +126,7 @@ function exif(tiff, c, title) {
 }
 function exifReport(c, res, title) {
   if (res.rows.length || res.thumb) c.section(title || "Hidden details in the picture (EXIF)", res.rows, null, res.thumb ? { thumb: res.thumb, thumbNote: "Small preview stored inside the file. It is made when the photo is taken and is sometimes not updated when the picture is cropped or edited, so it can show what was cut away." } : null);
-  if (res.gps) c.flag("med", "gps", "Stores the place where it was taken: " + res.gps[0].toFixed(5) + ", " + res.gps[1].toFixed(5), "The GPS position is written inside the picture. Anyone who receives the file can read it.");
+  if (res.gps) c.flag("med", "gps", "Stores the place where it was taken: " + res.gps[0].toFixed(5) + ", " + res.gps[1].toFixed(5) + (res.near && !/^no city/.test(res.near) ? ", near " + res.near.replace(/ \(.*$/, "") : ""), "The GPS position is written inside the picture. Anyone who receives the file can read it. The city is the nearest one in a built-in list, so it is approximate.");
   const serial = res.rows.find(r => /serial number|Camera owner/.test(r[0]));
   if (serial) c.flag("info", "exif-serial", "Stores a " + serial[0].toLowerCase() + ": " + serial[1], "This ties the picture to one device or person.");
   if (res.thumb) c.kv.thumb = true;
@@ -94,7 +146,7 @@ function xmpRows(text) {
 /* ---------- images ---------- */
 P.jpeg = function (c) {
   const u8 = c.u8, rd = new Rd(u8, false);
-  let o = 2, dims = null, end = -1, comments = [], jfif = false, xmp = null, ex = null, progressive = false, seg = 0;
+  let o = 2, dims = null, end = -1, comments = [], jfif = false, xmp = null, ex = null, progressive = false, seg = 0, place = {};
   while (o + 2 <= u8.length && seg++ < 5000) {
     if (u8[o] !== 0xff) { const nx = find(u8, [0xff], o); if (nx < 0) break; o = nx; continue; }
     const m = u8[o + 1];
@@ -107,6 +159,7 @@ P.jpeg = function (c) {
     if (m === 0xe1 && starts(u8, A("Exif\0\0"), body)) { try { ex = exif(u8.subarray(body + 6, stop), c); } catch (e) { c.note("The EXIF block is damaged."); } }
     else if (m === 0xe1 && starts(u8, A("http://ns.adobe.com/xap/1.0/\0"), body)) xmp = utf8(u8.subarray(body + 29, stop));
     else if (m === 0xe0 && starts(u8, A("JFIF\0"), body)) jfif = true;
+    else if (m === 0xed) { try { place = Object.assign(iptcPlace(u8, body, stop), place); } catch (e) { /* damaged IPTC block */ } }
     else if (m === 0xfe) comments.push(clean(utf8(u8.subarray(body, stop))).slice(0, 500));
     else if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc && len >= 7) { dims = [rd.u16(body + 3), rd.u16(body + 1)]; progressive = m === 0xc2; }
     o = stop;
@@ -119,7 +172,11 @@ P.jpeg = function (c) {
   const rows = []; if (dims) rows.push(["Size", dims[0] + " x " + dims[1] + " pixels"]);
   rows.push(["Kind", (progressive ? "progressive" : "baseline") + (jfif ? ", JFIF" : "") + (ex ? ", with EXIF" : "")]);
   comments.forEach(t => rows.push(["Comment", t]));
+  if (xmp) { const xp = xmpPlace(xmp); for (const k of Object.keys(xp)) if (xp[k] && !place[k]) place[k] = xp[k]; }
+  if (placeJoin(place)) rows.push(["Place written in the file", placeJoin(place)]);
+  if (place.by) rows.push(["Photographer written in the file", place.by]);
   c.section("Picture", rows);
+  if (placeJoin(place)) c.flag("med", "place-text", "Names the place where it was taken: " + placeJoin(place), "A camera app or photo program wrote the place name into the picture as text. Anyone who receives the file can read it.");
   if (xmp) { const xr = xmpRows(xmp); if (xr.length) c.section("Editing history (XMP)", xr); }
   if (dims) c.setLabel("JPEG image, " + dims[0] + " x " + dims[1]);
   if (end > 0) c.setEnd(end, "after the end-of-image mark"); else c.note("The end-of-image mark is missing: the picture is cut off or damaged.");

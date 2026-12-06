@@ -1,7 +1,7 @@
 /* Developer tool: run the analysis on a file from the command line.
    node tests/cli.js <file> [--json|--md]   (default: a short summary) */
 const fs = require("fs"), path = require("path");
-require("../src/hashes.js"); require("../src/ordinals.js"); require("../src/formats.js"); require("../src/formats2.js");
+require("../src/hashes.js"); require("../src/ordinals.js"); require("../src/places.js"); require("../src/formats.js"); require("../src/formats2.js");
 const FD = require("../src/core.js");
 async function analyzeFile(file, name) {
   const fd = fs.openSync(file, "r"), st = fs.fstatSync(fd);

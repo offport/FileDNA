@@ -44,6 +44,13 @@ def pictures():
             "1st": {}, "thumbnail": tb.getvalue()}
     jb = io.BytesIO(); img.save(jb, "JPEG", quality=80, exif=piexif.dump(exif))
     jpg = write("photo-gps.jpg", jb.getvalue())
+    # a picture where a photo program wrote the place as text (IPTC), without a GPS position
+    def iim(ds, text):
+        t = text.encode("utf-8"); return bytes([0x1c, 2, ds]) + struct.pack(">H", len(t)) + t
+    data = iim(80, "Jane Example") + iim(90, "Lyon") + iim(95, "Auvergne-Rhone-Alpes") + iim(101, "France")
+    block = b"Photoshop 3.0\0" + b"8BIM" + struct.pack(">H", 0x0404) + b"\0\0" + struct.pack(">I", len(data)) + data + (b"\0" if len(data) & 1 else b"")
+    pj = io.BytesIO(); img.save(pj, "JPEG", quality=80); pj = pj.getvalue()
+    write("photo-place.jpg", pj[:2] + b"\xff\xed" + struct.pack(">H", len(block) + 2) + block + pj[2:])
     plain = io.BytesIO(); img.save(plain, "JPEG", quality=80)
     write("photo-clean.jpg", plain.getvalue())
     # a picture with an archive glued to its end

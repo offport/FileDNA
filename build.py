@@ -33,6 +33,7 @@ def main():
         "FIGURE": (ROOT / "docs" / "overview.svg").read_text(encoding="utf-8").replace(' xmlns="http://www.w3.org/2000/svg"', "").strip(),
         "HASHES": read("hashes.js"),
         "ORDINALS": read("ordinals.js"),
+        "PLACES": read("places.js"),
         "FORMATS": read("formats.js"),
         "FORMATS2": read("formats2.js"),
         "CORE": core,
