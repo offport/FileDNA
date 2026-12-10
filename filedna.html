@@ -389,21 +389,18 @@ pre.hex,.strs{margin:0;border:1px solid var(--line);padding:10px 12px;font:400 1
     </div>
   </section>
 
-  <section class="frame stack">
-    <p class="tag">Before you rely on it</p>
-    <ul class="plain">
-      <li><b>No flags does not mean safe.</b> File DNA shows what is inside a file. It is not an antivirus and gives no verdict.</li>
-      <li><b>A file describes itself, and it can lie.</b> Authors, dates, company names and signer names are whatever the maker wrote.</li>
-      <li><b>Signatures are shown, not checked.</b> A signer name here does not prove the signature is valid or trusted.</li>
-      <li><b>The file is not changed.</b> It is read on this computer and nothing is saved unless you press a save button.</li>
-      <li><b>Browser extensions can read any page.</b> For sensitive files, use a private window with extensions switched off.</li>
-    </ul>
-    <footer><span>File DNA v0.1.0</span><span>MD5 · SHA-1 · SHA-2 · SHA-3 · BLAKE3 · CRC32 · ssdeep · TLSH</span></footer>
-  </section>
-
   <details class="frame about" id="about">
     <summary class="tag">About File DNA <span class="side">technical details</span><span class="chev"></span></summary>
     <div class="about-body">
+      <div><h3>Before you rely on it</h3>
+        <ul class="plain">
+          <li><b>No flags does not mean safe.</b> File DNA shows what is inside a file. It is not an antivirus and gives no verdict.</li>
+          <li><b>A file describes itself, and it can lie.</b> Authors, dates, company names and signer names are whatever the maker wrote.</li>
+          <li><b>Signatures are shown, not checked.</b> A signer name here does not prove the signature is valid or trusted.</li>
+          <li><b>The file is not changed.</b> It is read on this computer and nothing is saved unless you press a save button.</li>
+          <li><b>Browser extensions can read any page.</b> For sensitive files, use a private window with extensions switched off.</li>
+        </ul>
+      </div>
       <div><h3>What it is</h3>
         <p>File DNA is a static file inspector that runs entirely inside one web page. Give it one file and it reports the file's hashes, its real format, the metadata stored in it, its strings and a list of risk flags. Give it two and it compares them. There is no account, no server and no installer: the page is the whole program.</p></div>
       <div><h3>Why it is useful</h3>
@@ -454,6 +451,8 @@ pre.hex,.strs{margin:0;border:1px solid var(--line);padding:10px 12px;font:400 1
         </ul></div>
     </div>
   </details>
+
+  <footer><span>File DNA v0.1.0</span><span>MD5 · SHA-1 · SHA-2 · SHA-3 · BLAKE3 · CRC32 · ssdeep · TLSH</span></footer>
 </main>
 <script>
 /* File DNA — hashes. Every function here is written for this page and tested against
