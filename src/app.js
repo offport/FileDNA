@@ -1,4 +1,4 @@
-/* FileDNA page logic: choosing files, showing the result, saving reports.
+/* File DNA page logic: choosing files, showing the result, saving reports.
    Everything that comes from a file is put on the page with textContent, never as markup. */
 (() => {
   "use strict";
@@ -49,7 +49,7 @@
       e.preventDefault(); zone.classList.remove("over");
       const dt = e.dataTransfer, f = dt.files && dt.files[0];
       const item = dt.items && dt.items[0], entry = item && item.webkitGetAsEntry ? item.webkitGetAsEntry() : null;
-      if (entry && entry.isDirectory) return onFile(null, "That is a folder. FileDNA looks at one file at a time.");
+      if (entry && entry.isDirectory) return onFile(null, "That is a folder. File DNA looks at one file at a time.");
       if (f) onFile(f, dt.files.length > 1 ? "Several files were dropped. Only the first one is shown: " + f.name.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "\ufffd") : "");
     });
   }

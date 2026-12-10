@@ -1,4 +1,4 @@
-/* FileDNA — the analysis itself: one pass over the file for hashes, entropy and strings,
+/* File DNA — the analysis itself: one pass over the file for hashes, entropy and strings,
    then the format reader, then the flags. Works in a browser and in Node. Reads only. */
 (function (root) {
 "use strict";
@@ -102,7 +102,7 @@ FD.analyze = async function (src, opts) {
   opts = opts || {};
   const now = opts.now || Date.now(), prog = opts.onProgress || (() => {}), size = src.size;
   const nm = splitName(src.name);
-  const a = { tool: "FileDNA " + FD.VERSION, analysed: fmtDate(now), file: { name: src.name || "", size, mime: src.mime || "", modified: src.modified ? fmtDate(src.modified) : "", ext: nm.ext },
+  const a = { tool: "File DNA " + FD.VERSION, analysed: fmtDate(now), file: { name: src.name || "", size, mime: src.mime || "", modified: src.modified ? fmtDate(src.modified) : "", ext: nm.ext },
     type: null, hashes: {}, hashList: [], entropy: { total: 0, blocks: [], blockSize: 0 }, strings: { ascii: 0, wide: 0, list: [], capped: false, min: STR_MIN }, indicators: {}, sections: [], flags: [], notes: [], extra: null, hex: { head: "", tail: "", tailAt: 0 }, limited: false, kv: {} };
   const full = size <= FD.FULL_LIMIT;
   let u8 = null;
@@ -239,7 +239,7 @@ FD.report = {
   },
   markdown(a) {
     const esc = s => String(s).replace(/[\\`*\[\]|]/g, "\\$&").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\r\n|\r|\n/g, "<br>"), L = [];
-    L.push("# FileDNA report: " + esc(clean(a.file.name)), "", "Made with " + a.tool + " on " + a.analysed + ". The file was read on this computer and was not uploaded anywhere.", "");
+    L.push("# File DNA report: " + esc(clean(a.file.name)), "", "Made with " + a.tool + " on " + a.analysed + ". The file was read on this computer and was not uploaded anywhere.", "");
     L.push("## Summary", "", "**" + a.summary.headline + ".** " + a.summary.text, "");
     for (const f of a.flags) L.push("- **" + { high: "Serious", med: "Look at", info: "Worth knowing" }[f.sev] + ":** " + esc(f.title) + ". " + esc(f.why));
     if (a.flags.length) L.push("");
@@ -257,7 +257,7 @@ FD.report = {
     if (Object.keys(names).some(k => I[k] && I[k].length)) { L.push("## Found in the strings", ""); for (const k of Object.keys(names)) if (I[k] && I[k].length) { L.push("**" + names[k] + " (" + I[k].length + ")**", "", "```"); I[k].slice(0, 300).forEach(v => L.push(String(v).replace(/[\r\n]+/g, " ").replace(/```/g, "'''"))); L.push("```", ""); } }
     L.push("## Strings", "", num(a.strings.ascii) + " plain and " + num(a.strings.wide) + " 16-bit strings of " + a.strings.min + " or more characters. The full list is in the JSON report.", "");
     L.push("## First bytes", "", "```", hexDump(a.hex.head, 0), "```", "");
-    L.push("---", "", "FileDNA reports what a file says about itself. That can be forged, and this is not a malware verdict.");
+    L.push("---", "", "File DNA reports what a file says about itself. That can be forged, and this is not a malware verdict.");
     return L.join("\n");
   },
 };

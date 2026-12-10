@@ -1,4 +1,4 @@
-/* FileDNA — hashes. Every function here is written for this page and tested against
+/* File DNA — hashes. Every function here is written for this page and tested against
    reference implementations (see tests/). Works in a browser and in Node.
    TLSH: the algorithm, its substitution table and its length table come from
    Trend Micro's TLSH (https://github.com/trendmicro/tlsh), Apache 2.0 or BSD licence. */

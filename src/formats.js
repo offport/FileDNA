@@ -1,4 +1,4 @@
-/* FileDNA — reading file formats, part 1: helpers, real-type detection, executables, certificates.
+/* File DNA — reading file formats, part 1: helpers, real-type detection, executables, certificates.
    Everything is read only. A parser never trusts a length or an offset from the file:
    every read is bounds-checked and a bad value ends that parser with a note, not the page. */
 (function (root) {

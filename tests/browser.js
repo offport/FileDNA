@@ -90,7 +90,7 @@ const sha = (f, alg) => crypto.createHash(alg || "sha256").update(fs.readFileSyn
   /* reports */
   const [dl] = await Promise.all([page.waitForEvent("download"), (async () => { await give("invoice-js.pdf"); await page.click("#save-md"); })()]);
   const md = fs.readFileSync(await dl.path(), "utf8");
-  assert.equal(dl.suggestedFilename(), "filedna-invoice-js.pdf.md"); assert.match(md, /^# FileDNA report: invoice-js\.pdf/); assert.ok(md.includes(sha("invoice-js.pdf")));
+  assert.equal(dl.suggestedFilename(), "filedna-invoice-js.pdf.md"); assert.match(md, /^# File DNA report: invoice-js\.pdf/); assert.ok(md.includes(sha("invoice-js.pdf")));
   const [dj] = await Promise.all([page.waitForEvent("download"), page.click("#save-json")]);
   const js = JSON.parse(fs.readFileSync(await dj.path(), "utf8")); assert.equal(js.hashes.sha256, sha("invoice-js.pdf")); assert.ok(js.flags.some(f => f.id === "pdf-js-auto"));
 

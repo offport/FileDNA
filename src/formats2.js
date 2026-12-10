@@ -1,4 +1,4 @@
-/* FileDNA — reading file formats, part 2: images, PDF, Office, archives, shortcuts, email, text. */
+/* File DNA — reading file formats, part 2: images, PDF, Office, archives, shortcuts, email, text. */
 (function (root) {
 "use strict";
 const FD = root.FD;
