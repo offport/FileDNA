@@ -228,7 +228,9 @@ node tests/cli.js <file> [--json|--md]  # run the analysis from the command line
 
 `tests/make_samples.py` and `tests/make_vectors.py` rebuild the samples and the reference hash values. `tests/make_places.py` rebuilds the city list from the GeoNames download. They need Python with `pillow`, `piexif`, `cryptography`, `blake3` and `ppdeep`; the Windows samples also need the C# compiler that ships with Windows and 7-Zip.
 
-The page allows its own scripts by hash and nothing else: `default-src 'none'; connect-src 'none'`. `filedna.html.sha256` holds the fingerprint of the built page.
+The page allows its own scripts by hash and nothing else: `default-src 'none'; connect-src 'none'`. That stops the page from fetching or sending anything; links you click still open. `filedna.html.sha256` holds the fingerprint of the built page.
+
+A hosted copy (for example on GitHub Pages) is loaded from the web server on every visit, so it is not offline and you trust that server to send the same file. For sensitive files, download `filedna.html`, check its fingerprint and open it from your computer.
 
 ## Credits
 
@@ -237,6 +239,10 @@ The page allows its own scripts by hash and nothing else: `default-src 'none'; c
 - **GeoNames** ([geonames.org](https://www.geonames.org), Creative Commons Attribution 4.0): the city list (`cities15000`) and country names used to name the place nearest to a GPS position.
 - **ssdeep** (Jesse Kornblum and others): the algorithm. The code here is a new implementation and contains no ssdeep code.
 - Everything else, including the hash functions and the format readers, was written for this project.
+
+## Licence
+
+MIT, see `LICENSE`. The third-party material above keeps its own licence; the notices are at the top of `filedna.html`. TLSH material is used under its BSD 3-Clause option, and the GeoNames list ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) is filtered and rounded.
 
 ## Family
 

@@ -60,7 +60,7 @@ const sha = (f, alg) => crypto.createHash(alg || "sha256").update(fs.readFileSyn
   await page.waitForFunction(() => window.__fd.current && window.__fd.current.type.id === "lnk");
   assert.equal(await page.locator("#sum-head").innerText(), "7 FLAGS FOUND");
   assert.match(await page.locator("#sections").innerText(), /powershell\.exe/);
-  assert.match(await page.locator("#indicators").innerText(), /https:\/\/files\.example\.net\/a\.ps1/);
+  assert.match(await page.locator("#indicators").innerText(), /https:\/\/files\.example\.invalid\/a\.ps1/);
   if (SHOTS) await page.screenshot({ path: path.join(ROOT, "docs", "result-dark.png"), fullPage: true });
   /* strings filter */
   await page.fill("#str-q", "powershell"); assert.match(await page.locator("#strings").innerText(), /powershell/i);

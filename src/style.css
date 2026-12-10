@@ -57,10 +57,12 @@ h2{font-size:16.5px;letter-spacing:.08em;text-transform:uppercase}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .brand{display:inline-flex;align-items:center;gap:12px;font-size:14.5px;font-weight:500;letter-spacing:.12em}
 .brand svg{width:40px;height:40px;flex:none;overflow:visible}
-.lg-sq{fill:var(--ink);filter:drop-shadow(0 0 3px var(--soft))}
 .lg-ln{stroke:var(--dim);fill:none;stroke-width:2}
-.lg-red{fill:var(--red);filter:drop-shadow(0 0 4px var(--red))}
-.lg-hole{fill:var(--bg)}
+.lg-file{fill:#fff;filter:drop-shadow(0 0 3px var(--soft))}
+.lg-fold{fill:#b9b5ae}
+.lg-gene{fill:none;stroke:var(--red);stroke-width:2.2;stroke-linecap:round}
+.lg-rung{fill:none;stroke:var(--red);stroke-width:1.4}
+:root[data-mode="light"] .lg-file{stroke:var(--rule);stroke-width:.8}
 .mode{flex:none;display:flex;gap:8px;align-items:center;font:500 12px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--dim);background:var(--bg);border:1px solid var(--line);padding:7px 10px;cursor:pointer}
 .mode i{width:30px;height:14px;border:1px solid var(--dim);position:relative}
 .mode i::after{content:"";position:absolute;top:2px;left:2px;width:8px;height:8px;background:var(--red);box-shadow:0 0 8px var(--red);transition:left .15s}

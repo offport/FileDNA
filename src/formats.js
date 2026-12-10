@@ -335,8 +335,12 @@ function pkcs7(u8, s, e) {
 FD.asn = { der, kids, oid, x509, pkcs7, certRows };
 
 function pemBlocks(text) {
-  const out = [], re = /-----BEGIN ([A-Z0-9 ]+)-----([\s\S]*?)-----END \1-----/g; let m;
-  while ((m = re.exec(text)) && out.length < 200) {
+  const out = [], re = /-----BEGIN ([A-Z0-9 ]{1,64})-----/g, noEnd = new Set(); let b;
+  while ((b = re.exec(text)) && out.length < 200 && noEnd.size < 20) {
+    if (noEnd.has(b[1])) continue;
+    const close = "-----END " + b[1] + "-----", end = text.indexOf(close, re.lastIndex);
+    if (end < 0) { noEnd.add(b[1]); continue; }
+    const m = [null, b[1], text.slice(re.lastIndex, end)]; re.lastIndex = end + close.length;
     let bytes = null;
     try { const bin = atob(m[2].replace(/^[A-Za-z-]+:.*$/gm, "").replace(/[^A-Za-z0-9+/=]/g, "")); bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); } catch (e) { /* not base64 */ }
     out.push({ kind: m[1], bytes, enc: /ENCRYPTED/.test(m[1]) || /Proc-Type: 4,ENCRYPTED/.test(m[2]) });
@@ -444,13 +448,14 @@ function parsePE(c) {
       const no = off(nameRva); if (no < 0) break;
       const lib = { name: clean(rd.cstr(no, 256)), funcs: [] };
       let t = off(oft || ft);
-      for (let k = 0; t >= 0 && k < 5000; k++, t += plus ? 8 : 4) {
+      for (let k = 0; t >= 0 && k < 5000 && nfun + lib.funcs.length < 20000; k++, t += plus ? 8 : 4) {
         const lo = rd.u32(t), hi = plus ? rd.u32(t + 4) : 0;
         if (!lo && !hi) break;
         if (plus ? (hi & 0x80000000) : (lo & 0x80000000)) lib.funcs.push({ ord: lo & 0xffff });
         else { const fo = off(lo); if (fo < 0) break; lib.funcs.push({ name: clean(rd.cstr(fo + 2, 256)) }); }
       }
       nfun += lib.funcs.length; imports.push(lib);
+      if (nfun >= 20000) { impOk = false; impNote = "The import table is implausibly large; only the first 20,000 functions are listed."; break; }
     }
   } catch (e) { impOk = false; impNote = "The import table is damaged or deliberately broken (" + e.message + ")."; }
   if (imports.length) {

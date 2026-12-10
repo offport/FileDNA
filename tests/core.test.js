@@ -122,7 +122,7 @@ test("details read from the samples", async t => {
   assert.strictEqual(row(a, "Document details", "Author"), "Jane Example"); assert.strictEqual(row(a, "Document details", "Last saved by"), "John Sample"); assert.strictEqual(row(a, "Document details", "Created"), "2026-01-10 00:00:00 UTC");
   a = await analyzeFile(S("mixed.zip")); assert.strictEqual(row(a, "Archive", "Files inside"), "5"); assert.strictEqual(row(a, "Archive", "Archive comment"), "demo archive");
   a = await analyzeFile(S("Invoice 2026.pdf.lnk"));
-  assert.strictEqual(row(a, "Shortcut", "Opens"), "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"); assert.strictEqual(row(a, "Shortcut", "Made on the computer named"), "desktop-demo"); assert.strictEqual(row(a, "Shortcut", "Network card of that computer"), "02:00:5e:10:00:01");
+  assert.strictEqual(row(a, "Shortcut", "Opens"), "C:\\FileDNA-demo-no-such-folder\\powershell.exe"); assert.strictEqual(row(a, "Shortcut", "Made on the computer named"), "desktop-demo"); assert.strictEqual(row(a, "Shortcut", "Network card of that computer"), "02:00:5e:10:00:01");
   a = await analyzeFile(S("demo-cert.pem"));
   assert.match(row(a, "Certificate", "Issued to"), /CN=demo\.example\.org/); assert.strictEqual(row(a, "Certificate", "Key"), "RSA 2048 bits"); assert.strictEqual(row(a, "Certificate", "Other names"), "demo.example.org, www.example.org"); assert.strictEqual(row(a, "Certificate", "Serial number"), "1234567890abcdef");
   const der = fs.readFileSync(S("demo-cert.der")); assert.strictEqual(row(a, "Certificate", "SHA-256 fingerprint"), require("crypto").createHash("sha256").update(der).digest("hex"));
@@ -175,4 +175,79 @@ test("HEIC picture: camera details and place are read from the Exif item", async
     const b = await analyzeFile(S("photo-clean.jpg"));
     assert.ok(!b.flags.some(f => f.id === "gps")); assert.strictEqual(row(b, "Picture", "Camera details and place"), "none stored in this file");
   } finally { fs.unlinkSync(tmp); }
+});
+
+/* ---------- crafted input ---------- */
+const analyzeBytes = async (name, data) => {
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "fd-")), name);
+  fs.writeFileSync(f, data);
+  try { return await analyzeFile(f); } finally { fs.rmSync(path.dirname(f), { recursive: true, force: true }); }
+};
+const zipOf = entries => {            /* stored entries only, enough for these tests */
+  const local = [], central = []; let at = 0;
+  for (const [name, body] of entries) {
+    const n = Buffer.from(name), b = Buffer.from(body);
+    const l = Buffer.alloc(30); l.writeUInt32LE(0x04034b50, 0); l.writeUInt32LE(b.length, 18); l.writeUInt32LE(b.length, 22); l.writeUInt16LE(n.length, 26);
+    const c = Buffer.alloc(46); c.writeUInt32LE(0x02014b50, 0); c.writeUInt32LE(b.length, 20); c.writeUInt32LE(b.length, 24); c.writeUInt16LE(n.length, 28); c.writeUInt32LE(at, 42);
+    local.push(l, n, b); central.push(c, n); at += 30 + n.length + b.length;
+  }
+  const cd = Buffer.concat(central), e = Buffer.alloc(22);
+  e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(entries.length, 8); e.writeUInt16LE(entries.length, 10); e.writeUInt32LE(cd.length, 12); e.writeUInt32LE(at, 16);
+  return Buffer.concat([...local, cd, e]);
+};
+const quick = async (label, fn) => { const t0 = Date.now(), r = await fn(); assert.ok(Date.now() - t0 < 5000, label + " took " + (Date.now() - t0) + " ms"); return r; };
+const hexName = s => "/" + [...s].map(ch => "#" + ch.charCodeAt(0).toString(16).padStart(2, "0")).join("");
+
+test("fully disguised PDF names are still seen", async () => {
+  const a = await analyzeBytes("x.pdf", "%PDF-1.7\n1 0 obj<<" + hexName("OpenAction") + " 2 0 R " + hexName("JavaScript") + " 3 0 R>>endobj\n%%EOF\n");
+  assert.ok(ids(a).includes("pdf-js-auto"), ids(a).join());
+});
+const docx = extra => zipOf([["[Content_Types].xml", "<Types/>"], ["word/document.xml", "<w/>"], ...extra]);
+test("a remote template written with single quotes is found", async () => {
+  const a = await analyzeBytes("x.docx", docx([["word/_rels/settings.xml.rels", "<Relationships><Relationship Id='r1' Type='http://x/attachedTemplate' Target='https://t.example.invalid/a.dotm' TargetMode='External'/></Relationships>"]]));
+  assert.ok(ids(a).includes("remote-template"), ids(a).join());
+});
+test("text from a file cannot become markup in the Markdown report", async () => {
+  const a = await analyzeBytes("![n](https:x).docx", docx([["docProps/core.xml", "<c><dc:creator>![t](https://t.example.invalid/p.png) &lt;img src=x&gt;</dc:creator></c>"], ["word/embeddings/![e](y).bin", "x"]]));
+  const md = FD.report.markdown(a).replace(/```[\s\S]*?```/g, "").replace(/`[^`\n]*`/g, "");
+  assert.ok(!/(?<!\\)!\[/.test(md.replace(/!\\\[/g, "")) && !md.includes("<img"), md);
+});
+test("crafted files do not stall the reader", async () => {
+  await quick("repeated tags", () => analyzeBytes("x.docx", docx([["docProps/core.xml", "<dc:creator>".repeat(200000)]])));
+  await quick("space-filled names", () => analyzeBytes("x.zip", zipOf([1, 2, 3, 4, 5].map(i => [i + "a" + " ".repeat(65000) + "b", "x"]))));
+  await quick("curl", () => analyzeBytes("x.sh", "#!/bin/sh\n" + "curl ".repeat(200000)));
+  await quick("xmpmeta", () => analyzeBytes("x.pdf", "%PDF-1.7\n" + "<x:xmpmeta".repeat(100000)));
+  await quick("PEM", () => analyzeBytes("x.pem", "-----BEGIN CERTIFICATE-----\n".repeat(30000)));
+  await quick("forms", () => analyzeBytes("x.html", "<!DOCTYPE html>" + "<form ".repeat(100000) + "<meta ".repeat(100000)));
+});
+test("a compound file with a looping allocation table is cut short", async () => {
+  const b = Buffer.alloc(2048);
+  Buffer.from("d0cf11e0a1b11ae1", "hex").copy(b);
+  b.writeUInt16LE(0x3e, 0x18); b.writeUInt16LE(3, 0x1a); b.writeUInt16LE(0xfffe, 0x1c); b.writeUInt16LE(9, 0x1e); b.writeUInt16LE(6, 0x20);
+  b.writeUInt32LE(1, 0x2c); b.writeUInt32LE(1, 0x30); b.writeUInt32LE(4096, 0x38); b.writeUInt32LE(2, 0x3c); b.writeUInt32LE(0xffffff, 0x40); b.writeUInt32LE(0xfffffffe, 0x44);
+  b.fill(0xff, 0x4c, 0x200); b.writeUInt32LE(0, 0x4c);
+  for (const [i, v] of [[0, 0xfffffffd], [1, 0xfffffffe], [2, 2]]) b.writeUInt32LE(v, 512 + i * 4);
+  const dir = 1024; b.write("R\0", dir, "latin1"); b.writeUInt16LE(4, dir + 0x40); b[dir + 0x42] = 5; b.writeUInt32LE(0xffffffff, dir + 0x44); b.writeUInt32LE(0xffffffff, dir + 0x48); b.writeUInt32LE(1, dir + 0x4c);
+  const e = dir + 128; b.write("\x05\0S\0", e, "latin1"); b.writeUInt16LE(6, e + 0x40); b[e + 0x42] = 2; b.writeUInt32LE(0xffffffff, e + 0x44); b.writeUInt32LE(0xffffffff, e + 0x48); b.writeUInt32LE(0xffffffff, e + 0x4c); b.writeUInt32LE(64, e + 0x78);
+  await quick("mini FAT loop", () => analyzeBytes("x.doc", b));
+});
+test("names that display backwards are neutralised in the comparison", async () => {
+  const a = await analyzeBytes("a\u202egpj.txt", "one"), b = await analyzeBytes("b.txt", "two");
+  assert.ok(!FD.compare(a, b).rows.some(r => (r.a + r.b).includes("\u202e")));
+});
+test("an import table shared by many libraries stays bounded", async () => {
+  const b = Buffer.from(fs.readFileSync(S("hello.exe")));
+  const pe = b.readUInt32LE(0x3c), opt = pe + 24, plus = b.readUInt16LE(opt) === 0x20b, secAt = opt + b.readUInt16LE(pe + 20);
+  /* append room to the last section: 999 descriptors that all point at one 5,000-entry table */
+  const n = b.readUInt16LE(pe + 6), last = secAt + (n - 1) * 40, vaddr = b.readUInt32LE(last + 12), raw = b.readUInt32LE(last + 20);
+  const rva = vaddr + (b.length - raw), desc = 1000 * 20, table = 5001 * (plus ? 8 : 4), extra = Buffer.alloc(desc + table + 32);
+  for (let i = 0; i < 999; i++) { extra.writeUInt32LE(rva + desc, i * 20); extra.writeUInt32LE(rva + desc + table, i * 20 + 12); extra.writeUInt32LE(rva + desc, i * 20 + 16); }
+  for (let k = 0; k < 5000; k++) { const o = desc + k * (plus ? 8 : 4); extra.writeUInt32LE(plus ? 1 : 0x80000001, o); if (plus) extra.writeUInt32LE(0x80000000, o + 4); }
+  extra.write("k.dll\0", desc + table);
+  const out = Buffer.concat([b, extra]), size = out.length - raw;
+  out.writeUInt32LE(size, last + 8); out.writeUInt32LE(size, last + 16);
+  out.writeUInt32LE(rva, opt + (plus ? 112 : 96) + 8);
+  const a = await quick("imports", () => analyzeBytes("x.exe", out));
+  const t = a.sections.find(s => /^Imports: /.test(s.title));
+  assert.ok(t && Number(/, (\d+) functions/.exec(t.title)[1]) === 20000, t && t.title);
 });

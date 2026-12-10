@@ -238,23 +238,23 @@ FD.report = {
     return JSON.stringify(o, null, 2);
   },
   markdown(a) {
-    const esc = s => String(s).replace(/\|/g, "\\|").replace(/\r?\n/g, "<br>"), L = [];
+    const esc = s => String(s).replace(/[\\`*\[\]|]/g, "\\$&").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\r\n|\r|\n/g, "<br>"), L = [];
     L.push("# FileDNA report: " + esc(clean(a.file.name)), "", "Made with " + a.tool + " on " + a.analysed + ". The file was read on this computer and was not uploaded anywhere.", "");
     L.push("## Summary", "", "**" + a.summary.headline + ".** " + a.summary.text, "");
-    for (const f of a.flags) L.push("- **" + { high: "Serious", med: "Look at", info: "Worth knowing" }[f.sev] + ":** " + esc(f.title) + ". " + f.why);
+    for (const f of a.flags) L.push("- **" + { high: "Serious", med: "Look at", info: "Worth knowing" }[f.sev] + ":** " + esc(f.title) + ". " + esc(f.why));
     if (a.flags.length) L.push("");
     L.push("## Identity", "", "| | |", "|---|---|", "| Name | " + esc(clean(a.file.name)) + " |", "| Size | " + fmtSize(a.file.size) + " |", "| Real type | " + esc(a.type.label) + " |", "| Type reported by the browser | " + esc(a.file.mime || "none") + " |", "| Last changed | " + (a.file.modified || "unknown") + " |", "| Entropy | " + a.entropy.total.toFixed(3) + " of 8 |", "");
     L.push("## Hashes", "", "| | |", "|---|---|"); for (const h of a.hashList) L.push("| " + h[1] + " | `" + h[2] + "` |"); L.push("");
-    if (a.extra) L.push("## Extra data after the end", "", num(a.extra.size) + " bytes at offset " + a.extra.offset + " (" + a.extra.where + "). Looks like: " + a.extra.looksLike + ". Entropy " + a.extra.entropy + ".", "");
+    if (a.extra) L.push("## Extra data after the end", "", num(a.extra.size) + " bytes at offset " + a.extra.offset + " (" + esc(a.extra.where) + "). Looks like: " + esc(a.extra.looksLike) + ". Entropy " + a.extra.entropy + ".", "");
     for (const s of a.sections) {
       L.push("## " + esc(s.title), "");
       if (s.rows && s.rows.length) { L.push("| | |", "|---|---|"); for (const r of s.rows) L.push("| " + esc(r[0]) + " | " + esc(r[1]) + " |"); L.push(""); }
       if (s.table) { L.push("| " + s.cols.map(esc).join(" | ") + " |", "|" + s.cols.map(() => "---").join("|") + "|"); for (const r of s.table.slice(0, 500)) L.push("| " + r.map(esc).join(" | ") + " |"); if (s.table.length > 500) L.push("", "(" + (s.table.length - 500) + " more rows are in the JSON report)"); L.push(""); }
-      if (s.note) L.push(s.note, "");
+      if (s.note) L.push(esc(s.note), "");
     }
     if (a.notes.length) { L.push("## Notes", ""); a.notes.forEach(n => L.push("- " + esc(n))); L.push(""); }
     const I = a.indicators, names = { urls: "Web addresses", ips: "Possible IP addresses", domains: "Possible domain names", emails: "Email addresses", paths: "File paths", registry: "Registry keys" };
-    if (Object.keys(names).some(k => I[k] && I[k].length)) { L.push("## Found in the strings", ""); for (const k of Object.keys(names)) if (I[k] && I[k].length) { L.push("**" + names[k] + " (" + I[k].length + ")**", "", "```"); I[k].slice(0, 300).forEach(v => L.push(v.replace(/```/g, "'''"))); L.push("```", ""); } }
+    if (Object.keys(names).some(k => I[k] && I[k].length)) { L.push("## Found in the strings", ""); for (const k of Object.keys(names)) if (I[k] && I[k].length) { L.push("**" + names[k] + " (" + I[k].length + ")**", "", "```"); I[k].slice(0, 300).forEach(v => L.push(String(v).replace(/[\r\n]+/g, " ").replace(/```/g, "'''"))); L.push("```", ""); } }
     L.push("## Strings", "", num(a.strings.ascii) + " plain and " + num(a.strings.wide) + " 16-bit strings of " + a.strings.min + " or more characters. The full list is in the JSON report.", "");
     L.push("## First bytes", "", "```", hexDump(a.hex.head, 0), "```", "");
     L.push("---", "", "FileDNA reports what a file says about itself. That can be forged, and this is not a malware verdict.");
@@ -275,7 +275,7 @@ FD.hexDump = hexDump;
 /* ---------- two files side by side ---------- */
 FD.compare = function (a, b) {
   const rows = [], add = (label, x, y, kind) => rows.push({ label, a: x === undefined || x === null ? "" : String(x), b: y === undefined || y === null ? "" : String(y), same: String(x) === String(y), kind: kind || "" });
-  add("Name", a.file.name, b.file.name); add("Size", fmtSize(a.file.size), fmtSize(b.file.size)); add("Real type", a.type.label, b.type.label);
+  add("Name", clean(a.file.name), clean(b.file.name)); add("Size", fmtSize(a.file.size), fmtSize(b.file.size)); add("Real type", a.type.label, b.type.label);
   add("Last changed", a.file.modified, b.file.modified); add("Entropy", a.entropy.total.toFixed(3), b.entropy.total.toFixed(3));
   const ids = new Set([...a.hashList, ...b.hashList].map(h => h[0]));
   for (const id of ids) { const x = a.hashList.find(h => h[0] === id), y = b.hashList.find(h => h[0] === id); add((x || y)[1], x ? x[2] : "", y ? y[2] : "", "hash"); }

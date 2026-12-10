@@ -1,8 +1,65 @@
 <!DOCTYPE html>
 <!-- FileDNA {{VERSION}} — see what a file really is, in your browser, offline.
      This single file is the whole program. It is built from the files in src/ by build.py.
-     Includes the TLSH tables (c) Trend Micro, Apache 2.0, the ordinal tables from pefile (c) Ero Carrera, MIT licence,
-     and a city list from GeoNames (geonames.org), Creative Commons Attribution 4.0. -->
+     Includes TLSH tables (Trend Micro), ordinal tables from pefile (Ero Carrera) and a city list from GeoNames.
+     Licences follow.
+
+FileDNA itself: MIT licence, Copyright (c) 2026 offport.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+==== Function-number tables from pefile (https://github.com/erocarrera/pefile) ====
+The MIT License (MIT). Copyright (c) 2004-2024 Ero Carrera. The permission notice above applies to these tables.
+
+==== TLSH algorithm and tables (https://github.com/trendmicro/tlsh), used under the BSD 3-Clause licence ====
+Copyright (c) 2010-2014 Trend Micro
+
+Redistribution and use in source and binary forms, with or without modification,
+are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+this list of conditions and the following disclaimer in the documentation
+and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its contributors
+may be used to endorse or promote products derived from this software without
+specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED.
+IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT,
+INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
+BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
+OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED
+OF THE POSSIBILITY OF SUCH DAMAGE.
+
+==== City list from GeoNames (https://www.geonames.org) ====
+Licensed under Creative Commons Attribution 4.0, https://creativecommons.org/licenses/by/4.0/
+Changed for this page: only cities with more than 15,000 people are kept, coordinates and population are
+rounded into a compact binary form. No warranty is given by GeoNames.
+-->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -10,7 +67,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>File DNA</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' fill='%230a0a0b'/%3E%3Cpath d='M4 12V4h8M28 4h8v8M36 28v8h-8M12 36H4v-8' stroke='%238f8c87' stroke-width='2' fill='none'/%3E%3Crect x='11' y='11' width='18' height='18' fill='%23eceae6'/%3E%3Crect x='14' y='14.5' width='7' height='2.4' fill='%23f01818'/%3E%3Crect x='19' y='18.8' width='7' height='2.4' fill='%23f01818'/%3E%3Crect x='14' y='23.1' width='7' height='2.4' fill='%23f01818'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' fill='%230a0a0b'/%3E%3Cpath d='M4 12V4h8M28 4h8v8M36 28v8h-8M12 36H4v-8' stroke='%238f8c87' stroke-width='2' fill='none'/%3E%3Cpath d='M11 7h13l6 6v20H11z' fill='%23ffffff'/%3E%3Cpath d='M24 7v6h6z' fill='%23b9b5ae'/%3E%3Cpath d='M16 16c0 3.5 9 3.5 9 7s-9 3.5-9 7M25 16c0 3.5-9 3.5-9 7s9 3.5 9 7' fill='none' stroke='%23f01818' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M17 16.4h7M17 23h7M17 29.6h7' fill='none' stroke='%23f01818' stroke-width='1.4'/%3E%3C/svg%3E">
 <style>
 {{STYLE}}
 </style>
@@ -19,7 +76,7 @@
 <main>
   <div class="top">
     <div class="brand">
-      <svg viewBox="0 0 40 40" aria-hidden="true"><path class="lg-ln" d="M4 12V4h8M28 4h8v8M36 28v8h-8M12 36H4v-8"/><rect class="lg-sq" x="11" y="11" width="18" height="18"/><rect class="lg-red" x="14" y="14.5" width="7" height="2.4"/><rect class="lg-red" x="19" y="18.8" width="7" height="2.4"/><rect class="lg-red" x="14" y="23.1" width="7" height="2.4"/></svg>
+      <svg viewBox="0 0 40 40" aria-hidden="true"><path class="lg-ln" d="M4 12V4h8M28 4h8v8M36 28v8h-8M12 36H4v-8"/><path class="lg-file" d="M11 7h13l6 6v20H11z"/><path class="lg-fold" d="M24 7v6h6z"/><path class="lg-gene" d="M16 16c0 3.5 9 3.5 9 7s-9 3.5-9 7M25 16c0 3.5-9 3.5-9 7s9 3.5 9 7"/><path class="lg-rung" d="M17 16.4h7M17 23h7M17 29.6h7"/></svg>
       <span>File DNA</span>
     </div>
     <button class="mode" id="mode" type="button" aria-label="Switch between dark and light"><span>Dark</span><i></i><span>Light</span></button>
@@ -150,7 +207,7 @@
         <ul>
           <li><b>The name is not the file.</b> The real type comes from the first bytes, and a mismatch with the ending is flagged, as are double endings and names that display backwards.</li>
           <li><b>One place for the usual first questions.</b> What are its hashes, what is it, who made it and when, what does it contain, what would it do if opened.</li>
-          <li><b>Nothing is uploaded.</b> The page's Content Security Policy is <code>default-src 'none'; connect-src 'none'</code>, so the browser itself blocks every network request the page could make. Scripts are allowed by hash only.</li>
+          <li><b>Nothing is uploaded.</b> The page's Content Security Policy is <code>default-src 'none'; connect-src 'none'</code>, so the browser stops the page from fetching or sending anything. Scripts are allowed by hash only. A copy opened from a website is downloaded from that site on each visit; for sensitive files, download the page and open it from your computer.</li>
           <li><b>Nothing is run.</b> The file is treated as bytes. Documents are not rendered, archives are not unpacked to disk, programs are not started.</li>
         </ul></div>
       <div><h3>When to use it</h3>
@@ -177,7 +234,7 @@
           <li><b>Entropy.</b> Shannon entropy from 0 to 8 for the whole file and for up to 256 blocks. Values near 8 mean compressed or encrypted content.</li>
           <li><b>Strings.</b> Runs of six or more printable characters, plain and 16-bit, with their offsets. Web addresses, IP addresses, domain names, email addresses, file paths and registry keys are picked out of them.</li>
           <li><b>Formats read in depth.</b> Windows programs (PE: sections, imports, exports, version, PDB path, signer, packer hints), ELF, Mach-O, JPEG, PNG, GIF, TIFF, WebP, HEIC and AVIF with EXIF, PDF, Office documents old and new, RTF, ZIP, RAR, 7-Zip, TAR, GZIP, Windows shortcuts, X.509 certificates, saved emails (headers), scripts and web pages.</li>
-          <li><b>Places.</b> A GPS position in a photo is matched to the nearest of about 34,000 cities in a list built into the page (GeoNames, CC BY 4.0), with the distance. Place names that a camera app wrote into the picture as text are shown as well.</li>
+          <li><b>Places.</b> A GPS position in a photo is matched to the nearest of about 32,000 cities in a list built into the page (GeoNames, CC BY 4.0), with the distance. Place names that a camera app wrote into the picture as text are shown as well.</li>
           <li><b>Extra data.</b> For formats with a defined end, anything after it is measured and identified.</li>
           <li><b>Safety of the reader.</b> Every offset and length from the file is bounds-checked. Text from the file is put on the page as text, never as markup.</li>
         </ul></div>

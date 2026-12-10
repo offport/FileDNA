@@ -132,11 +132,23 @@ function exifReport(c, res, title) {
   if (serial) c.flag("info", "exif-serial", "Stores a " + serial[0].toLowerCase() + ": " + serial[1], "This ties the picture to one device or person.");
   if (res.thumb) c.kv.thumb = true;
 }
+/* The text between <tag ...> and </tag>, found without backtracking, so a crafted file cannot stall the page. */
+function tagBody(x, tag) {
+  const re = new RegExp("<" + tag + "(?=[\\s/>])", "g"); let m;
+  while ((m = re.exec(x))) {
+    const gt = x.indexOf(">", m.index); if (gt < 0) return null;
+    if (x[gt - 1] === "/") continue;
+    const end = x.indexOf("</" + tag + ">", gt + 1);
+    return end < 0 ? null : x.slice(gt + 1, Math.min(end, gt + 1 + 20000));
+  }
+  return null;
+}
 function xmpRows(text) {
-  const rows = [], get = re => { const m = re.exec(text); return m ? clean(m[1].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()).slice(0, 300) : ""; };
+  const rows = [], tidy = v => v ? clean(v.slice(0, 20000).replace(/<[^<>]*>/g, " ").replace(/\s+/g, " ").trim()).slice(0, 300) : "";
+  const get = re => { const m = re.exec(text); return m ? tidy(m[1]) : ""; }, tag = t => tidy(tagBody(text, t));
   const add = (k, v) => { if (v) rows.push([k, v]); };
   add("Made with", get(/xmp:CreatorTool(?:="([^"]*)"|>([^<]*)<)/) || get(/<xmp:CreatorTool>([^<]*)</));
-  add("Creator", get(/<dc:creator>([\s\S]*?)<\/dc:creator>/));
+  add("Creator", tag("dc:creator"));
   add("Created", get(/xmp:CreateDate(?:=")?>?([^"<]*)/));
   add("Changed", get(/xmp:ModifyDate(?:=")?>?([^"<]*)/));
   add("PDF producer", get(/pdf:Producer(?:=")?>?([^"<]*)/));
@@ -309,7 +321,7 @@ P.pdf = async function (c) {
   const u8 = c.u8, at = c.type.pdfAt || 0;
   const text = latin1Big(u8);
   const counts = {}, hidden = {}; PDFKEYS.forEach(k => { counts[k] = 0; hidden[k] = 0; });
-  const scan = t => { const re = /\/([A-Za-z0-9#]{1,24})/g; let m; while ((m = re.exec(t))) { let nm = m[1], obf = false; if (nm.includes("#")) { const d = nm.replace(/#([0-9A-Fa-f]{2})/g, (x, h) => String.fromCharCode(parseInt(h, 16))); obf = d !== nm; nm = d; } if (nm in counts) { counts[nm]++; if (obf) hidden[nm]++; } } };
+  const scan = t => { const re = /\/([A-Za-z0-9#]{1,400})/g; let m; while ((m = re.exec(t))) { let nm = m[1], obf = false; if (nm.includes("#")) { const d = nm.replace(/#([0-9A-Fa-f]{2})/g, (x, h) => String.fromCharCode(parseInt(h, 16))); obf = d !== nm; nm = d; } if (nm in counts) { counts[nm]++; if (obf) hidden[nm]++; } } };
   scan(text);
   /* objects packed inside compressed streams are invisible to a plain scan: unpack them */
   let unpacked = 0, failed = 0, packedText = "";
@@ -338,8 +350,8 @@ P.pdf = async function (c) {
     if (!m && !dict) { m = re.exec(both); src = both; }
     if (m) { let v = pdfString(src, m.index + m[0].length); if (v) { if (/Date/.test(key)) v = pdfDate(v); info.push([label, v.slice(0, 500)]); } }
   }
-  const xmp = /<x:xmpmeta[\s\S]{0,200000}?<\/x:xmpmeta>/.exec(text);
-  if (xmp) for (const r of xmpRows(xmp[0])) if (!info.some(i => i[0] === r[0])) info.push(r);
+  const xa = text.indexOf("<x:xmpmeta"), xb = xa < 0 ? -1 : text.indexOf("</x:xmpmeta>", xa);
+  if (xb > 0 && xb - xa < 200000) for (const r of xmpRows(text.slice(xa, xb + 12))) if (!info.some(i => i[0] === r[0])) info.push(r);
   c.section("Document", rows.concat(info), info.length ? null : "No author or program details were found in a readable place.");
   /* what is inside */
   const inside = [], add = (k, label) => { if (counts[k]) inside.push([label, String(counts[k]) + (hidden[k] ? "  (" + hidden[k] + " written in disguised form)" : "")]); };
@@ -415,7 +427,7 @@ function zipRead(u8) {
   return z;
 }
 FD.zipRead = zipRead;
-const xmlText = (x, tag) => { const m = new RegExp("<" + tag + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + tag + ">").exec(x || ""); return m ? clean(m[1].replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").trim()).slice(0, 400) : ""; };
+const xmlText = (x, tag) => { const v = tagBody(x || "", tag); return v !== null ? clean(v.replace(/<[^<>]*>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").trim()).slice(0, 400) : ""; };
 const unent = s => clean(String(s).replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'"));
 P.zip = async function (c) {
   const u8 = c.u8, z = zipRead(u8);
@@ -452,10 +464,11 @@ P.zip = async function (c) {
     if (macro) c.flag(/^(docm|xlsm|pptm|dotm|xltm|xlam|ppam|potm|ppsm|xlsb)$/.test(c.ext) ? "med" : "high", "macros", "Contains macros (VBA code)", "Macros are programs inside the document. They are the most common way an Office file infects a computer. Office blocks them in files from the internet unless you allow them." + (/^(docx|xlsx|pptx)$/.test(c.ext) ? " A file with this ending should not be able to hold macros at all." : ""));
     const ext = [], links = new Set();
     for (const e of z.entries.filter(x => /\.rels$/i.test(x.name)).slice(0, 400)) {
-      const x = utf8((await z.get(e, 2097152)) || new Uint8Array(0)), re = /<Relationship\b([^>]*)>/g; let m;
+      const x = utf8((await z.get(e, 2097152)) || new Uint8Array(0)), re = /<Relationship\b([^<>]{0,8192})>/g; let m;
       while ((m = re.exec(x))) {
-        if (!/TargetMode\s*=\s*"External"/i.test(m[1])) continue;
-        const type = (/Type\s*=\s*"([^"]*)"/.exec(m[1]) || [])[1] || "", target = unent((/Target\s*=\s*"([^"]*)"/.exec(m[1]) || [])[1] || "");
+        const attr = k => { const a = new RegExp("(?:^|\\s)" + k + "\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')", "i").exec(m[1]); return a ? a[1] !== undefined ? a[1] : a[2] : ""; };
+        if (attr("TargetMode").toLowerCase() !== "external") continue;
+        const type = attr("Type"), target = unent(attr("Target"));
         const t = type.split("/").pop();
         if (t === "hyperlink") links.add(target); else ext.push([t, target, e.name]);
       }
@@ -472,7 +485,7 @@ P.zip = async function (c) {
     if (has(/\/embeddings\//i)) { const em = names.filter(n => /\/embeddings\//i.test(n)); c.flag(em.some(n => /\.(bin|exe|dll|js|vbs|scr|bat|cmd|ps1|hta|lnk)$/i.test(n)) ? "med" : "info", "embedded-objects", "Has " + em.length + " embedded object" + (em.length === 1 ? "" : "s"), "Files placed inside the document that open with a double-click: " + em.slice(0, 6).map(clean).join(", ")); }
     if (has(/\/activeX\//i)) c.flag("med", "activex", "Contains ActiveX controls", "Small programs embedded in the document. Rare in honest files today.");
     const main = kind === "docx" ? utf8((await z.get("word/document.xml", 33554432)) || new Uint8Array(0)) : "";
-    if (/DDEAUTO|<w:instrText[^>]*>\s*DDE\b/i.test(main)) c.flag("high", "dde", "Uses DDE to run a command", "A DDE field can start a program when the document opens, without macros.");
+    if (/DDEAUTO|<w:instrText[^<>]{0,500}>\s{0,500}DDE\b/i.test(main)) c.flag("high", "dde", "Uses DDE to run a command", "A DDE field can start a program when the document opens, without macros.");
     c.kv.office = { author: xmlText(core, "dc:creator"), lastBy: xmlText(core, "cp:lastModifiedBy"), macros: macro };
   } else if (kind === "odf") {
     const meta = utf8((await z.get("meta.xml")) || new Uint8Array(0));
@@ -494,7 +507,7 @@ function archiveFlags(c, entries, encN, total, isPackage) {
   if (isPackage) return;
   const run = entries.filter(e => !e.dir && FD.RUNS.includes((/\.([^./\\]+)$/.exec(e.name) || [])[1] ? /\.([^./\\]+)$/.exec(e.name)[1].toLowerCase() : "") && !/\.(docm|xlsm|pptm|inf|one|sh|app|desktop)$/i.test(e.name));
   if (run.length) c.flag(total <= 3 || encN ? "med" : "info", "archive-runs", (run.length === 1 ? "Holds a file that runs when opened: " : "Holds " + run.length + " files that run when opened: ") + run.slice(0, 5).map(e => clean(e.name.split(/[\\/]/).pop())).join(", ") + (run.length > 5 ? " ..." : ""), "Programs, scripts, shortcuts and disc images inside an archive are the usual way malware is mailed. Normal in software downloads.");
-  const dbl = entries.filter(e => /\.(pdf|docx?|xlsx?|pptx?|jpe?g|png|gif|txt|rtf|zip|mp[34]|csv|html?)\s*\.(exe|scr|com|pif|bat|cmd|js|jse|vbs|vbe|wsf|hta|lnk|ps1|msi|jar|cpl)$/i.test(e.name) || /\s{6,}\.[a-z0-9]{2,4}$/i.test(e.name));
+  const dbl = entries.filter(e => { const n = e.name.replace(/\s{7,}/g, "      "); return /\.(pdf|docx?|xlsx?|pptx?|jpe?g|png|gif|txt|rtf|zip|mp[34]|csv|html?)\s*\.(exe|scr|com|pif|bat|cmd|js|jse|vbs|vbe|wsf|hta|lnk|ps1|msi|jar|cpl)$/i.test(n) || /\s{6}\.[a-z0-9]{2,4}$/i.test(n); });
   if (dbl.length) c.flag("high", "archive-double-ext", "A file inside pretends to be a document: " + clean(dbl[0].name.split(/[\\/]/).pop()).slice(0, 120), "Two endings, or a long run of spaces before the real ending, hide that the file is a program.");
   if (encN) c.flag("med", "archive-password", "Password-protected archive", "Mail and download scanners cannot look inside. Attackers send the password in the message for exactly that reason; it is also a normal way to protect private files.");
   const nested = entries.filter(e => /\.(zip|rar|7z|iso|img|vhdx?|cab|gz|tar|ace|arj)$/i.test(e.name));
@@ -510,7 +523,7 @@ function cfb(u8) {
   for (let s = rd.u32(0x44), g = 0; s < END && g < 4096; g++) { for (let i = 0; i < ss / 4 - 1; i++) difat.push(rd.u32(sec(s) + i * 4)); s = rd.u32(sec(s) + ss - 4); }
   const fatSecs = difat.filter(x => x < END).slice(0, nFat);
   const fatAt = n => { const fs = fatSecs[Math.floor(n / (ss / 4))]; if (fs === undefined) return END; return rd.u32(sec(fs) + (n % (ss / 4)) * 4); };
-  const chain = (s, max) => { const out = []; for (let g = 0; s < END && g < (max || 1048576); g++) { out.push(s); s = fatAt(s); } return out; };
+  const chain = (s, max) => { const out = [], most = Math.min(max || 1048576, Math.ceil(u8.length / ss) + 1); for (let g = 0; s < END && g < most; g++) { out.push(s); s = fatAt(s); } return out; };
   const readChain = (s, size) => { const ch = chain(s, Math.ceil(size / ss) + 1), out = new Uint8Array(Math.min(size, ch.length * ss)); ch.forEach((x, i) => { const o = sec(x); if (o < u8.length) out.set(u8.subarray(o, Math.min(u8.length, o + Math.min(ss, out.length - i * ss))), i * ss); }); return out; };
   const dirBytes = readChain(rd.u32(0x30), 16777216), dr = new Rd(dirBytes), entries = [];
   for (let o = 0; o + 128 <= dirBytes.length && entries.length < 20000; o += 128) {
@@ -778,14 +791,14 @@ P.text = P.script = P.html = P.xml = P.svg = P.json = P.reg = function (c) {
   const ext = c.ext, low = t.toLowerCase();
   const isScript = c.type.id === "script" || /^(ps1|psm1|bat|cmd|vbs|vbe|js|jse|wsf|hta|sh|py|pl|rb|php|sct|reg)$/.test(ext);
   const b64 = (t.match(/[A-Za-z0-9+/]{400,}={0,2}/g) || []), hits = [];
-  const pat = [[/-e(nc(odedcommand)?)?\s+[A-Za-z0-9+/=]{40,}/i, "an encoded PowerShell command"], [/frombase64string|atob\s*\(|base64\s+(-d|--decode)|certutil\s+-decode/i, "decodes hidden (base64) data"], [/\biex\b|invoke-expression|\beval\s*\(|execute(global)?\s*\(|new\s+function\s*\(/i, "runs text as code"], [/downloadstring|downloadfile|invoke-webrequest|\biwr\b|urldownloadtofile|msxml2\.(server)?xmlhttp|winhttp\.winhttprequest|\bcurl\s+.*https?:|\bwget\s+.*https?:|bitsadmin\s+\/transfer|start-bitstransfer/i, "downloads from the internet"], [/wscript\.shell|shell\.application|createobject\s*\(|new\s+activexobject|start-process|\.run\s*\(|subprocess\.|os\.system\s*\(|child_process/i, "starts other programs"], [/-w(indowstyle)?\s+h(idden)?|-nop(rofile)?\b|-ep\s+bypass|executionpolicy\s+bypass|set-mppreference|add-mppreference|amsiutils|disableantispyware/i, "hides itself or switches off protection"], [/currentversion\\run|schtasks\s+\/create|register-scheduledtask|startup\\|crontab|\/etc\/rc\.local|launchagents/i, "makes itself start with the computer"], [/chr\(\d+\)\s*[&+]\s*chr\(\d+\)|string\.fromcharcode\(\d+(,\s*\d+){8,}|\[char\]\d+\s*\+\s*\[char\]\d+|\^[a-z]\^[a-z]\^[a-z]/i, "builds its commands letter by letter"]];
+  const pat = [[/-e(nc(odedcommand)?)?\s+[A-Za-z0-9+/=]{40,}/i, "an encoded PowerShell command"], [/frombase64string|atob\s*\(|base64\s+(-d|--decode)|certutil\s+-decode/i, "decodes hidden (base64) data"], [/\biex\b|invoke-expression|\beval\s*\(|execute(global)?\s*\(|new\s+function\s*\(/i, "runs text as code"], [/downloadstring|downloadfile|invoke-webrequest|\biwr\b|urldownloadtofile|msxml2\.(server)?xmlhttp|winhttp\.winhttprequest|\bcurl\s[^\r\n]{0,500}?https?:|\bwget\s[^\r\n]{0,500}?https?:|bitsadmin\s+\/transfer|start-bitstransfer/i, "downloads from the internet"], [/wscript\.shell|shell\.application|createobject\s*\(|new\s+activexobject|start-process|\.run\s*\(|subprocess\.|os\.system\s*\(|child_process/i, "starts other programs"], [/-w(indowstyle)?\s+h(idden)?|-nop(rofile)?\b|-ep\s+bypass|executionpolicy\s+bypass|set-mppreference|add-mppreference|amsiutils|disableantispyware/i, "hides itself or switches off protection"], [/currentversion\\run|schtasks\s+\/create|register-scheduledtask|startup\\|crontab|\/etc\/rc\.local|launchagents/i, "makes itself start with the computer"], [/chr\(\d+\)\s*[&+]\s*chr\(\d+\)|string\.fromcharcode\(\d+(,\s*\d+){8,}|\[char\]\d+\s*\+\s*\[char\]\d+|\^[a-z]\^[a-z]\^[a-z]/i, "builds its commands letter by letter"]];
   for (const [re, what] of pat) if (re.test(t)) hits.push(what);
   if (isScript) c.flag("info", "runs-code", "A script: it runs when opened", "Scripts are programs in text form. Read what it does before running it.");
   if (hits.length && (isScript || c.type.id === "html" || c.type.id === "xml" || c.type.id === "svg" || hits.length >= 2)) c.flag(hits.length >= 3 || /encoded PowerShell|switches off/.test(hits.join()) ? "high" : "med", "script-patterns", "Script patterns: " + hits.join("; "), "Each of these has honest uses. Together they are what a downloader or dropper script looks like.");
   if (b64.length && (isScript || c.type.id === "html" || c.type.id === "svg")) c.flag("info", "blob", b64.length + " long block" + (b64.length === 1 ? "" : "s") + " of encoded data (longest " + num(b64.reduce((a, s) => Math.max(a, s.length), 0)) + " characters)", "Encoded blocks can hold a hidden file or command. Pictures embedded in web pages look the same.");
   if (longest > 20000 && isScript) c.flag("info", "long-line", "One line is " + num(longest) + " characters long", "Scrambled or machine-packed code is usually a single very long line.");
   if (c.type.id === "html" || c.type.id === "svg") {
-    const scripts = (low.match(/<script\b/g) || []).length, forms = [...t.matchAll(/<form\b[^>]*\baction\s*=\s*["']?([^"'\s>]+)/gi)].map(m => clean(m[1]));
+    const scripts = (low.match(/<script\b/g) || []).length, forms = [...t.matchAll(/<form\b[^<>]{0,2000}?\baction\s*=\s*["']?([^"'\s<>]{1,2000})/gi)].map(m => clean(m[1]));
     const rows = [["Script blocks", String(scripts)], ["Forms", String((low.match(/<form\b/g) || []).length)], ["Frames", String((low.match(/<iframe\b/g) || []).length)]];
     if (forms.length) rows.push(["Forms send data to", forms.slice(0, 10).join("\n")]);
     c.section(c.type.id === "svg" ? "Picture as code" : "Web page", rows);
@@ -793,7 +806,7 @@ P.text = P.script = P.html = P.xml = P.svg = P.json = P.reg = function (c) {
     if (forms.some(f => /^https?:/i.test(f)) && /type\s*=\s*["']?password/i.test(t)) c.flag("high", "html-phish", "Asks for a password and sends it to " + forms.find(f => /^https?:/i.test(f)).slice(0, 120), "A saved web page with a password box that posts to an outside server is the standard form of an emailed phishing page.");
     else if (/type\s*=\s*["']?password/i.test(t) && c.type.id === "html") c.flag("med", "html-password", "A local web page with a password box", "Real sign-in pages live on the company's website, not in a file sent to you.");
     if (/mssaveoropenblob|new\s+blob\s*\(|createobjecturl/i.test(t) && (b64.length || /atob\s*\(/i.test(t))) c.flag("high", "html-smuggling", "Builds a file inside the page and offers it for download", "Known as HTML smuggling: the file is hidden in the page as encoded text, so scanners on the way see only a web page.");
-    if (/<meta[^>]+http-equiv\s*=\s*["']?refresh[^>]+url\s*=/i.test(t) || /(window\.|document\.)?location(\.href|\.replace)?\s*[=(]\s*["']https?:/i.test(t)) c.flag("info", "html-redirect", "Sends the browser on to another address", "The page redirects by itself.");
+    if (/<meta[^<>]{1,500}?http-equiv\s*=\s*["']?refresh[^<>]{1,500}?url\s*=/i.test(t) || /(window\.|document\.)?location(\.href|\.replace)?\s*[=(]\s*["']https?:/i.test(t)) c.flag("info", "html-redirect", "Sends the browser on to another address", "The page redirects by itself.");
     if (/<hta:application/i.test(t) || ext === "hta") c.flag("high", "hta", "An HTML application (HTA)", "It looks like a web page but runs with the full rights of a program, outside the browser.");
   }
 };
